@@ -48,7 +48,7 @@ const D = {
       { q: "Which village is one of the wettest places on Earth?", opts: ["Jaipur", "Mawsynram", "Mumbai"], ans: 1, why: "Right! Mawsynram in Meghalaya gets enormous amounts of rain." }
     ]
   },
-  4: {
+  7: {
     cat: "didyouknow", title: "The Talking Parrot", emoji: "🦜", place: "India and all over the world",
     text: [
       "Parrots can learn to copy human words, and some learn dozens of them.",
@@ -62,7 +62,7 @@ const D = {
       { q: "What does a parrot use its beak for?", opts: ["Cracking nuts and climbing", "Reading books", "Swimming"], ans: 0, why: "Right! Its strong beak helps it crack nuts and climb." }
     ]
   },
-  5: {
+  19: {
     cat: "history", title: "The First Star-Gazer", emoji: "🔭", place: "Ancient India",
     text: [
       "More than 1,500 years ago, an Indian scholar named Aryabhata studied the night sky.",
@@ -76,7 +76,7 @@ const D = {
       { q: "What was India’s first satellite called?", opts: ["Aryabhata", "Chandrayaan", "Bhaskara"], ans: 0, why: "Right! It was named in honour of Aryabhata." }
     ]
   },
-  6: {
+  4: {
     cat: "geography", title: "Foods With Long Journeys", emoji: "🍅", place: "The Americas to India",
     text: [
       "Many foods we think of as very Indian actually came from far away.",
@@ -90,7 +90,7 @@ const D = {
       { q: "Which of these began in South Asia?", opts: ["Mango", "Potato", "Tomato"], ans: 0, why: "Right! Mangoes grew here first." }
     ]
   },
-  7: {
+  5: {
     cat: "history", title: "The First Train in India", emoji: "🚂", place: "Bombay to Thane, 1853",
     text: [
       "On 16 April 1853, India’s first passenger train left Bombay for Thane.",
@@ -118,7 +118,7 @@ const D = {
       { q: "Where does the Ganga end?", opts: ["Arabian Sea", "Thar Desert", "Bay of Bengal"], ans: 2, why: "Right! It joins the sea at the Bay of Bengal." }
     ]
   },
-  9: {
+  13: {
     cat: "geography", title: "Diwali Around the World", emoji: "🌏", place: "India, Nepal, Singapore, Fiji and more",
     text: [
       "Diwali is celebrated in India, but also in many other countries.",
@@ -132,7 +132,7 @@ const D = {
       { q: "In which country, besides India, is Diwali a public holiday?", opts: ["Singapore", "Iceland", "Brazil"], ans: 0, why: "Right! Singapore is one of several countries that celebrate it." }
     ]
   },
-  10: {
+  14: {
     cat: "history", title: "The Oldest Book About Theatre", emoji: "🎭", place: "Ancient India",
     text: [
       "India has loved stories on stage for more than two thousand years.",
@@ -146,7 +146,7 @@ const D = {
       { q: "Who wrote the play Shakuntala?", opts: ["Kalidasa", "Aryabhata", "Tagore"], ans: 0, why: "Right! Kalidasa wrote it long, long ago." }
     ]
   },
-  11: {
+  9: {
     cat: "didyouknow", title: "Bigger Than Any Dinosaur", emoji: "🐋", place: "Oceans all over the world",
     text: [
       "The blue whale is the biggest animal that has ever lived on Earth.",

@@ -288,7 +288,7 @@ function home() {
   let main;
   if (n) {
     main = '<div class="card center"><div class="small">' + esc(mt.name) + ' · Quest ' + n.id + '</div><div class="scene" aria-hidden="true">' + esc(n.emoji) + '</div><h2>' + esc(n.title) + '</h2><p class="tiny">' +
-      (n.kind === "grammar" ? "Grammar quest" : mt.quest) + ' · about 15 minutes</p>' +
+      (n.kind === "boss" ? "Boss Quest" : n.kind === "grammar" ? "Grammar quest" : mt.quest) + ' · about 15 minutes</p>' +
       (due ? '<div class="meanbox">🔁 ' + due + " " + unit + (due > 1 ? "s are" : " is") + ' ready for review in your warm-up</div>' : "") +
       '<button class="btn wide" id="go">Start the quest</button></div>';
   } else {
@@ -318,13 +318,16 @@ function subScreen(title, html, msg, back) {
 
 function questMap() {
   const st = APP.state;
+  let lastCh = 0;
   const rows = st.quests.map(q => {
+    let head = "";
+    if (q.chapter && q.chapter !== lastCh) { lastCh = q.chapter; const c = (st.chapters || [])[q.chapter - 1]; if (c) head = '<div class="chap"><b>' + esc(c.emoji) + " Chapter " + c.n + ": " + esc(c.title) + "</b><small>" + esc(c.blurb) + "</small></div>"; }
     const isNext = st.next && q.id === st.next.id;
     const locked = !q.done && !isNext;
     const cls = isNext ? "now" : q.done ? "done" : "lock";
     const tag = isNext ? "Up next" : q.done ? "✓ Done. Tap to replay" : "Locked";
-    const kind = q.kind === "grammar" ? "Grammar" : q.kind === "maths" ? "Maths" : "Words";
-    return '<button class="node ' + cls + '" data-id="' + q.id + '" ' + (locked ? "disabled" : "") + '><span class="e">' + esc(q.emoji) + '</span><span>Quest ' + q.id + " · " + esc(q.title) + "<small>" + kind + " · " + tag + "</small></span></button>";
+    const kind = q.boss ? "👑 Boss Quest" : q.kind === "grammar" ? "Grammar" : q.kind === "maths" ? "Maths" : "Words";
+    return head + '<button class="node ' + cls + '" data-id="' + q.id + '" ' + (locked ? "disabled" : "") + '><span class="e">' + esc(q.emoji) + '</span><span>Quest ' + q.id + " · " + esc(q.title) + "<small>" + kind + " · " + tag + "</small></span></button>";
   }).join("");
   subScreen("Quest map", rows, "Here’s your adventure path. Tap a finished quest to play it again!");
   [].forEach.call(stage.querySelectorAll(".node"), b => {
@@ -980,6 +983,8 @@ async function report() {
 
   stage.innerHTML =
     '<div class="card hero"><div class="medal">' + esc(qb.icon) + '</div><h2>' + (prac ? "Practice complete!" : "Quest complete!") + '</h2><p>' + (prac ? "Those tricky ones are getting stronger." + (newB.indexOf("practice") > -1 ? " You earned the <b>Practice Pro</b> badge." : "") : "You earned the <b>" + esc(qb.name) + "</b> badge.") + '</p>' +
+    (res && res.boss ? '<div class="card center"><div class="medal">' + ({ gold: "🥇", silver: "🥈", bronze: "🥉" })[res.boss.tier] + '</div><h3>Boss Quest beaten: ' + ({ gold: "Gold!", silver: "Silver!", bronze: "Bronze!" })[res.boss.tier] + '</h3><p>' +
+      (res.boss.tier === "gold" ? "Wow, you know this chapter inside out." : res.boss.bridge ? "That was a tough one. A short Practice Time quest will make it feel easy. It’s waiting on the menu." : "Nicely done! A few tricky ones will keep coming back in your warm-ups.") + "</p></div>" : "") +
     (synced ? "" : '<p class="tiny">Saved on this device. It will sync when you’re back online.</p>') + '</div>' +
     '<div class="card"><div class="stats"><div><b>' + S.stars + '</b>stars</div><div><b>' + fmt(S.elapsed) + '</b>time</div><div><b>🔥 ' + st.streak.count + '</b>day streak</div></div></div>' +
     (newB.length ? '<div class="card"><h3>New badges</h3><div class="shelf">' + newB.map(id => "<span>" + esc((cat[id] || { icon: "🏅" }).icon) + " " + esc((cat[id] || { name: id }).name) + "</span>").join("") + "</div></div>" : "") +

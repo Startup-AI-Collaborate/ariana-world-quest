@@ -59,7 +59,7 @@ const quests = [
       items: [{ n: "Lemonade", e: "🍋", p: 20 }, { n: "Samosa", e: "🥟", p: 15 }, { n: "Chai", e: "☕", p: 10 }, { n: "Cookie", e: "🍪", p: 5 }, { n: "Sandwich", e: "🥪", p: 30 }, { n: "Juice", e: "🧃", p: 25 }] }
   },
   {
-    id: 2, kind: "maths", title: "Market Day", emoji: "🛒", theme: "Money Maths",
+    id: 3, kind: "maths", title: "Market Day", emoji: "🛒", theme: "Money Maths",
     intro: "It’s market day and your stall is busy. Time to compare prices and add up your sales diary!",
     badge: { icon: "🛒", name: "Market Pro" },
     skills: ["sub", "unitprice", "add4", "avg"],
@@ -68,7 +68,7 @@ const quests = [
       items: [{ n: "Notebook", e: "📓", p: 40 }, { n: "Pen pack", e: "🖊️", p: 25 }, { n: "School bag", e: "🎒", p: 90 }, { n: "Bottle", e: "🧴", p: 60 }, { n: "Eraser", e: "🧽", p: 5 }, { n: "Ruler", e: "📏", p: 15 }] }
   },
   {
-    id: 3, kind: "maths", title: "My First Profit", emoji: "💰", theme: "Money Maths",
+    id: 7, kind: "maths", title: "My First Profit", emoji: "💰", theme: "Money Maths",
     intro: "Every shopkeeper has a secret: they sell for more than they paid. Let’s learn about profit and loss!",
     badge: { icon: "💰", name: "Profit Pioneer" },
     skills: ["profit", "loss", "profitn", "findcost"],
@@ -76,7 +76,7 @@ const quests = [
     create: { type: "price", prompt: "You make bracelets. Customers won’t pay more than ₹60 for one. Pick a price that earns you the most profit.", item: "bracelets", e: "📿", cost: 30, qty: 10, fixed: 0, market: 60, options: [35, 45, 60, 80] }
   },
   {
-    id: 4, kind: "maths", title: "Sale Season", emoji: "🏷️", theme: "Money Maths",
+    id: 13, kind: "maths", title: "Sale Season", emoji: "🏷️", theme: "Money Maths",
     intro: "Big SALE signs are everywhere! Let’s learn percents, the MRP and discounts the way real shops use them.",
     badge: { icon: "🏷️", name: "Sale Star" },
     skills: ["pct10", "pct", "discamt", "saleprice"],
@@ -84,7 +84,7 @@ const quests = [
     create: { type: "sale", prompt: "Your T-shirts cost you ₹300 and the MRP is ₹600. Choose a discount big enough to attract customers, but one that still earns a profit.", item: "T-shirt", e: "👕", cost: 300, mrp: 600, options: [10, 25, 40, 60] }
   },
   {
-    id: 5, kind: "maths", title: "Percent Power", emoji: "📈", theme: "Money Maths",
+    id: 25, kind: "maths", title: "Percent Power", emoji: "📈", theme: "Money Maths",
     intro: "Smart business owners think in percents. Let’s see how well your money is working!",
     badge: { icon: "📈", name: "Percent Pro" },
     skills: ["pctof", "margin", "spmargin", "discprofit"],
@@ -92,7 +92,7 @@ const quests = [
     create: { type: "price", prompt: "You bake cakes that cost ₹40 each and you made 20. Customers won’t pay more than ₹100. Pick the price that earns the most profit.", item: "cakes", e: "🎂", cost: 40, qty: 20, fixed: 0, market: 100, options: [50, 70, 100, 130] }
   },
   {
-    id: 6, kind: "maths", title: "Fixed Costs", emoji: "🏠", theme: "Money Maths",
+    id: 19, kind: "maths", title: "Fixed Costs", emoji: "🏠", theme: "Money Maths",
     intro: "Rent, power, helpers: costs keep coming even on slow days. Let’s find out how many sales you need to break even!",
     badge: { icon: "🏠", name: "Cost Controller" },
     skills: ["monthcost", "breakeven", "monthprofit", "perday"],
@@ -100,7 +100,7 @@ const quests = [
     create: { type: "price", prompt: "You sell cups of chai at ₹5 cost each and made 200. Rent for the stall is ₹600. Customers won’t pay more than ₹20. Pick the price that earns the most profit after rent.", item: "chai cups", e: "☕", cost: 5, qty: 200, fixed: 600, market: 20, options: [8, 12, 20, 25] }
   },
   {
-    id: 7, kind: "maths", title: "GST & Bills", emoji: "🧾", theme: "Money Maths",
+    id: 14, kind: "maths", title: "GST & Bills", emoji: "🧾", theme: "Money Maths",
     intro: "Real shops add tax to bills. Let’s learn GST, and how to make quick estimates in your head.",
     badge: { icon: "🧾", name: "Bill Boss" },
     skills: ["gstamt", "gst", "bill2", "est"],
@@ -109,7 +109,7 @@ const quests = [
       items: [{ n: "Pen box", e: "🖊️", p: 120 }, { n: "Notebook set", e: "📓", p: 80 }, { n: "Calculator", e: "🧮", p: 250 }, { n: "Stapler", e: "📎", p: 90 }, { n: "Folder", e: "📁", p: 45 }, { n: "Tape", e: "🖇️", p: 35 }] }
   },
   {
-    id: 8, kind: "maths", title: "Budget Boss", emoji: "👛", theme: "Money Maths",
+    id: 26, kind: "maths", title: "Budget Boss", emoji: "👛", theme: "Money Maths",
     intro: "You’re running a real business now! Time to plan your budget, set saving goals and share profits fairly.",
     badge: { icon: "💼", name: "Business Brain" },
     skills: ["budget", "saveweeks", "share", "growth"],
@@ -118,10 +118,16 @@ const quests = [
   }
 ];
 
+const more = require("./maths2");
+Object.assign(SKILLS, more.SKILLS);
+quests.push(...more.quests);
+quests.sort((a, b) => a.id - b.id);
+
 const str = (v, n) => typeof v === "string" && v.trim().length > 0 && v.length <= n;
 
 function validateMaths(q) {
   const e = [];
+  if (q && q.boss) return [];
   if (!q || q.kind !== "maths") return ["kind must be maths"];
   if (!str(q.title, 60)) e.push("title");
   if (!str(q.emoji, 12)) e.push("emoji");

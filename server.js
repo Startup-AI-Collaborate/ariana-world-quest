@@ -41,6 +41,7 @@ function bag(st, sb) {
 }
 const questsOf = (st, s) => (s === "maths" ? M.quests : C.all(st));
 const unitsOf = (st, s) => (s === "maths" ? st.maths.units : st.words);
+const PLAN = require("./content/plan");
 const curOf = (st, s) => bag(st, s).currentQuest;
 const recSubj = c => c.subject || "english";
 const qBadgeId = (s, id) => (s === "maths" ? "mquest:" : "quest:") + id;
@@ -122,8 +123,9 @@ const VAULT = {
   },
   maths: {
     skills8:  { icon: "🧮", name: "8 Money Skills",  desc: "Learn 8 Money Maths skills" },
-    skills20: { icon: "💼", name: "20 Money Skills", desc: "Learn 20 Money Maths skills" },
-    skills32: { icon: "🏦", name: "All 32 Money Skills", desc: "Learn every Money Maths skill" },
+    skills25: { icon: "💼", name: "25 Money Skills", desc: "Learn 25 Money Maths skills" },
+    skills50: { icon: "🏦", name: "50 Money Skills", desc: "Learn 50 Money Maths skills" },
+    skillsAll:{ icon: "🏆", name: "Every Money Skill", desc: "Learn every Money Maths skill" },
     gold1:    { icon: "🥇", name: "First Gold Skill", desc: "Master a skill so well it turns gold" }
   }
 };
@@ -227,7 +229,8 @@ function publicState(st, today, sb) {
     badgeCatalog: catalog(st, sb),
     rank: rankFor(o.badges.length, sb),
     streak: streakView(o, today),
-    quests: quests.map(q => ({ id: q.id, title: q.title, kind: q.kind, emoji: q.emoji, done: done.has(q.id) })),
+    chapters: PLAN[sb],
+    quests: quests.map(q => ({ id: q.id, title: q.title, kind: q.boss ? "boss" : q.kind, emoji: q.emoji, done: done.has(q.id), chapter: PLAN.chapterOf(q.id), boss: !!q.boss })),
     next: next && { id: next.id, title: next.title, kind: next.kind, emoji: next.emoji },
     currentQuest: o.currentQuest,
     words, dueWords,
@@ -251,7 +254,7 @@ app.get("/api/quest/:id", wrap(async (req, res) => {
   const sb = subj(req.query.subject);
   const q = questsOf(st, sb).find(x => x.id === +req.params.id);
   if (!q) throw httpErr(404, "No such quest");
-  res.json(sb === "maths" ? M.withUnits(q) : q);
+  res.json(q.boss ? resolveBoss(st, sb, q) : (sb === "maths" ? M.withUnits(q) : q));
 }));
 
 // Review boxes decide WHEN a word or skill comes back. For maths skills, "lvl" (1-3) decides how hard the numbers are:
@@ -274,6 +277,32 @@ function applyWord(map, w, r, today, changed) {
   rec.due = addDays(today, INTERVALS[rec.box]);
   changed.push({ w, box: rec.box, medal: medal(rec.box), lvl: rec.lvl || 1, isNew });
 }
+
+/* ---------- Boss Quest: built on the spot from the chapter's own words, skills or grammar (her weakest first) ---------- */
+const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function resolveBoss(st, sb, q) {
+  if (!q || !q.boss) return q;
+  const units = unitsOf(st, sb);
+  const weak = id => { const u = units[id]; return u ? u.box * 10 - (u.wrong || 0) : -5; };   // unseen or shaky first
+  const part = questsOf(st, sb).filter(x => !x.boss && x.id < q.id && PLAN.chapterOf(x.id) === q.chapter);
+  if (!part.length) return q;
+  const last = part[part.length - 1];
+  if (sb === "maths") {
+    const ids = [...new Set([].concat(...part.map(x => x.skills || [])))];
+    const skills = shuf(ids).sort((a, b) => weak(a) - weak(b)).slice(0, 4);
+    return M.withUnits(Object.assign({}, q, { kind: "maths", skills, warm: last.warm, create: last.create, theme: "Money Maths" }));
+  }
+  if (q.bossKind === "grammar") {
+    const g = part.filter(x => x.kind === "grammar");
+    const gaps = shuf([].concat(...g.map(x => x.gaps))).slice(0, 4), spot = shuf([].concat(...g.map(x => x.spot))).slice(0, 2);
+    return Object.assign({}, q, { kind: "grammar", theme: "Grammar Quest", tip: "Take your time. Think about the little rule behind each answer.",
+      rules: g.map(x => x.rules[0]).slice(0, 4), gaps, spot, build: shuf([].concat(...g.map(x => x.build))).slice(0, 2), say: shuf([].concat(...g.map(x => x.say))).slice(0, 2), warm: last.warm });
+  }
+  const all = [].concat(...part.filter(x => x.kind === "words").map(x => x.words));
+  const words = shuf(all).sort((a, b) => weak(a.w) - weak(b.w)).slice(0, 4);
+  return Object.assign({}, q, { kind: "words", theme: "Word Quest", words, say: [0, 1], warm: last.warm });
+}
+const bossTier = (wrong, hints) => (wrong <= 1 && hints <= 1 ? "gold" : wrong <= 4 ? "silver" : "bronze");
 
 /* ---------- practice quest: a short quest built only from her tricky words or skills ---------- */
 const shakyOf = units => Object.entries(units).filter(([, v]) => v.box === 1).sort((a, b) => b[1].wrong - a[1].wrong || (a[1].due < b[1].due ? -1 : 1));
@@ -316,8 +345,10 @@ app.post("/api/session", wrap(async (req, res) => {
     const sb = subj(b.subject);
     const quests = questsOf(st, sb);
     const practice = !!b.practice;
-    const quest = practice ? { id: 0, kind: "practice" } : quests.find(q => q.id === +b.quest);
+    let quest = practice ? { id: 0, kind: "practice" } : quests.find(q => q.id === +b.quest);
     if (!quest) throw httpErr(400, "Unknown quest");
+    const stub = quest;
+    if (quest.boss) quest = resolveBoss(st, sb, quest);
     if (sid) { const prev = st.completed.find(c => c.sid === sid); if (prev) return prev.result; }
     const units = unitsOf(st, sb);
     const o = bag(st, sb);
@@ -349,7 +380,7 @@ app.post("/api/session", wrap(async (req, res) => {
     if (wrong === 0) give("ace");
     [[3, "streak3"], [7, "streak7"], [14, "streak14"], [30, "streak30"]].forEach(([n, id]) => { if (o.streak.count >= n) give(id); });
     const nu = Object.keys(units).length;
-    (sb === "maths" ? [[8, "skills8"], [20, "skills20"], [32, "skills32"]] : [[10, "words10"], [25, "words25"], [50, "words50"]]).forEach(([n, id]) => { if (nu >= n) give(id); });
+    (sb === "maths" ? [[8, "skills8"], [25, "skills25"], [50, "skills50"], [Object.keys(M.SKILLS).length, "skillsAll"]] : [[10, "words10"], [25, "words25"], [50, "words50"]]).forEach(([n, id]) => { if (nu >= n) give(id); });
     if (Object.values(units).some(v => v.box >= 5)) give("gold1");
     if (sb === "english") {                                  // discoveries found = distinct finished quests that carry one
       const have = new Set(st.completed.filter(c => recSubj(c) === "english" && !c.practice).map(c => c.quest));
@@ -371,7 +402,8 @@ app.post("/api/session", wrap(async (req, res) => {
     try { const s = JSON.stringify(b.log || {}); if (s.length < 3000) log = JSON.parse(s); } catch (e) { /* ignore */ }
 
     const result = { newBadges, changed, stars: o.stars, streak: streakView(o, today), rank: rankFor(o.badges.length, sb) };
-    st.completed.push({ sid, subject: sb, practice, quest: quest.id, date: today, ts: Date.now(), seconds, stars, hints, wrong, replay: !!b.replay, ratings, log, result });
+    if (stub.boss && !practice) { result.boss = { chapter: stub.chapter, tier: bossTier(wrong, hints), bridge: wrong >= 6 }; }
+    st.completed.push({ sid, subject: sb, practice, tier: result.boss ? result.boss.tier : undefined, quest: quest.id, date: today, ts: Date.now(), seconds, stars, hints, wrong, replay: !!b.replay, ratings, log, result });
     if (st.completed.length > 400) st.completed = st.completed.slice(-400);
     return result;
   });
@@ -454,12 +486,26 @@ app.get("/api/parent", wrap(async (req, res) => {
     coachLog: st.coach.log.slice(-30).reverse(),
     quests: quests.map(q => ({ subject: "english", id: q.id, title: q.title, kind: q.kind, generated: (st.generated || []).some(g => g.id === q.id), done: st.completed.some(c => recSubj(c) === "english" && c.quest === q.id), words: q.words ? q.words.map(w => w.w) : undefined }))
       .concat(M.quests.map(q => ({ subject: "maths", id: q.id, title: q.title, kind: "maths", generated: false, done: st.completed.some(c => recSubj(c) === "maths" && c.quest === q.id), words: q.skills.map(id => M.SKILLS[id].name) }))),
+    chapters: { english: PLAN.english, maths: PLAN.maths },
     currentQuest: st.currentQuest, mathsCurrentQuest: st.maths.currentQuest,
+    journey: SUBJECTS.reduce((acc, sb) => {
+      const cur = curOf(st, sb), recs = st.completed.filter(c => recSubj(c) === sb && !c.practice);
+      let nextSeen = false;
+      acc[sb] = questsOf(st, sb).map((q, i) => {
+        const r = recs.filter(c => c.quest === q.id), done = r.length > 0;
+        const isNext = !done && !nextSeen; if (isNext) nextSeen = true;
+        const tiers = r.map(c => c.tier).filter(Boolean), rank = { gold: 3, silver: 2, bronze: 1 };
+        return { n: i + 1, id: q.id, chapter: PLAN.chapterOf(q.id), boss: !!q.boss, tier: tiers.sort((a, b) => rank[b] - rank[a])[0] || null, title: q.title, kind: q.boss ? "boss" : sb === "maths" ? "maths" : q.kind, status: done ? "done" : isNext ? "next" : "later",
+          first: done ? r[0].date : null, times: r.length, best: done ? Math.max(...r.map(c => c.stars || 0)) : 0,
+          discover: q.discover ? q.discover.title : null };
+      });
+      return acc;
+    }, {}),
     upcoming: SUBJECTS.reduce((acc, sb) => {
       const doneIds = new Set(st.completed.filter(c => recSubj(c) === sb && !c.practice).map(c => c.quest));
       const cur = curOf(st, sb);
       acc[sb] = questsOf(st, sb).filter(q => !doneIds.has(q.id)).sort((a, b) => (a.id === cur ? -1 : b.id === cur ? 1 : 0)).slice(0, 5).map(q => ({
-        id: q.id, title: q.title, kind: sb === "maths" ? "maths" : q.kind, emoji: q.emoji || null,
+        id: q.id, title: q.title, kind: q.boss ? "boss" : sb === "maths" ? "maths" : q.kind, emoji: q.emoji || null,
         topics: sb === "maths" ? (q.skills || []).map(id => (M.SKILLS[id] ? M.SKILLS[id].name : id)) : (q.words ? q.words.map(w => w.w) : []),
         discover: q.discover ? { cat: q.discover.cat, title: q.discover.title, emoji: q.discover.emoji } : null
       }));

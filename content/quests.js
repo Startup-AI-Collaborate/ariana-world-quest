@@ -118,7 +118,7 @@ module.exports = [
     ]
   },
   {
-    id: 4, kind: "grammar", title: "Its or It’s?", emoji: "🦜", theme: "Grammar Quest",
+    id: 7, kind: "grammar", title: "Its or It’s?", emoji: "🦜", theme: "Grammar Quest",
     intro: "Two tiny words cause big mix-ups: its and it’s. Let’s crack the case together!",
     badge: { icon: "🕵️", name: "Its Detective" },
     tip: "Try saying “it is” in the gap. If it works, use it’s.",
@@ -142,7 +142,7 @@ module.exports = [
     say: ["The parrot cleaned its feathers.", "It’s time to read a story."]
   },
   {
-    id: 5, kind: "words", title: "The Science Fair", emoji: "🔬", theme: "Word Quest",
+    id: 19, kind: "words", title: "The Science Fair", emoji: "🔬", theme: "Word Quest",
     intro: "Kabir is building a volcano for the science fair. Which words will he need?",
     badge: { icon: "🔬", name: "Science Star" },
     warm: [["look", "watch"], ["idea", "thought"], ["problem", "puzzle"], ["try", "attempt"]],
@@ -175,7 +175,7 @@ module.exports = [
     ]
   },
   {
-    id: 6, kind: "words", title: "Grandma’s Kitchen", emoji: "🍲", theme: "Word Quest",
+    id: 4, kind: "words", title: "Grandma’s Kitchen", emoji: "🍲", theme: "Word Quest",
     intro: "Something smells wonderful in Grandma’s kitchen! Let’s taste four new words.",
     badge: { icon: "🍲", name: "Kitchen Chef" },
     warm: [["tasty", "delicious"], ["smell", "scent"], ["warm", "hot"], ["give", "donate"]],
@@ -208,7 +208,7 @@ module.exports = [
     ]
   },
   {
-    id: 7, kind: "words", title: "Train to Nani’s Village", emoji: "🚂", theme: "Word Quest",
+    id: 5, kind: "words", title: "Train to Nani’s Village", emoji: "🚂", theme: "Word Quest",
     intro: "All aboard! Isha is taking the train to her Nani’s village. Four new words are waiting at the window.",
     badge: { icon: "🚂", name: "Train Traveller" },
     warm: [["huge", "giant"], ["sleepy", "tired"], ["view", "sight"], ["leave", "depart"]],
@@ -265,7 +265,7 @@ module.exports = [
     say: ["They’re putting their bags over there.", "Their dog is sitting over there."]
   },
   {
-    id: 9, kind: "words", title: "Diwali Night", emoji: "🪔", theme: "Word Quest",
+    id: 13, kind: "words", title: "Diwali Night", emoji: "🪔", theme: "Word Quest",
     intro: "The lamps are lit and the street is glowing. Four new words are sparkling in the Diwali night!",
     badge: { icon: "🪔", name: "Festival Star" },
     warm: [["bright", "shiny"], ["festival", "celebration"], ["custom", "habit"], ["expect", "await"]],
@@ -298,7 +298,7 @@ module.exports = [
     ]
   },
   {
-    id: 10, kind: "words", title: "The School Play", emoji: "🎭", theme: "Word Quest",
+    id: 14, kind: "words", title: "The School Play", emoji: "🎭", theme: "Word Quest",
     intro: "The school play is tonight! Zoya has four new words to learn before the curtain goes up.",
     badge: { icon: "🎭", name: "Stage Star" },
     warm: [["scared", "afraid"], ["clap", "cheer"], ["practise", "train"], ["sure", "certain"]],
@@ -331,7 +331,7 @@ module.exports = [
     ]
   },
   {
-    id: 11, kind: "grammar", title: "Than or Then?", emoji: "⚖️", theme: "Grammar Quest",
+    id: 9, kind: "grammar", title: "Than or Then?", emoji: "⚖️", theme: "Grammar Quest",
     intro: "Than and then look almost the same, but they do very different jobs. Let’s sort them out!",
     badge: { icon: "⚖️", name: "Than Tamer" },
     tip: "Comparing two things? Use than. Saying what happens next? Use then.",

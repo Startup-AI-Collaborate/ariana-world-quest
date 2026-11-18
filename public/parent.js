@@ -51,7 +51,7 @@ async function load() {
     '<p style="margin:12px 0 4px"><b>🔭 Discoveries in Love English</b></p>' +
     Object.keys(CATN).map(k => '<div>' + CATN[k] + ': <b>' + dc.cats[k].done + ' of ' + dc.cats[k].total + '</b>' + bar(dc.cats[k].done, dc.cats[k].total) + '</div>').join('') +
     '<p class="tiny" style="margin:6px 0 0">Discovery questions right on the first try: ' + (pct === null ? 'none yet' : dc.firstTryRight + ' of ' + dc.asked + ' (' + pct + '%)') + '</p></div>';
-  const KIND = { words: "Words", grammar: "Grammar", maths: "Real-world maths" };
+  const KIND = { words: "Words", grammar: "Grammar", maths: "Real-world maths", boss: "👑 Boss Quest" };
   const upCard = '<div class="card"><h3>Coming up next</h3>' + ['english', 'maths'].map(sb => {
     const u = d.upcoming[sb];
     return '<div class="qa"><b>' + (sb === "maths" ? "💰 Money Maths" : "📚 Love English") + '</b><br>' + (u.length
@@ -60,12 +60,17 @@ async function load() {
         (q.discover ? '<br><span class="small">' + esc(q.discover.emoji || "🔭") + ' Discovery: ' + esc(q.discover.title) + '</span>' : '') + '</p>').join('')
       : '<p class="tiny">All lessons finished! Practice quests keep the skills fresh.</p>') + '</div>';
   }).join('') + '</div>';
-  root.innerHTML = upCard + progressCard +
+  const jCard = ['english', 'maths'].map(sb => { const j = d.journey[sb], dn = j.filter(x => x.status === "done").length;
+    return '<div class="card"><h3>' + (sb === "maths" ? "💰 Money Maths" : "📚 Love English") + ' · ' + dn + ' of ' + j.length + ' done</h3>' + bar(dn, j.length) +
+      j.map(x => (x.chapter && (x.n - 1) % 6 === 0 && d.chapters ? '<p style="margin:16px 0 2px"><b>' + esc(d.chapters[sb][x.chapter - 1].emoji + " Chapter " + x.chapter + ": " + d.chapters[sb][x.chapter - 1].title) + '</b></p>' : '') + '<p style="margin:8px 0 0">' + (x.status === "done" ? "✅" : x.status === "next" ? "👉" : "⚪") + ' <b>' + x.n + '. ' + esc(x.title) + '</b> <span class="small">(' + (KIND[x.kind] || x.kind) + ')</span>' +
+        (x.status === "done" ? '<br><span class="small">Finished ' + esc(x.first) + ' · ⭐ ' + x.best + (x.tier ? ' · ' + ({ gold: "🥇", silver: "🥈", bronze: "🥉" })[x.tier] + ' Boss result' : '') + (x.times > 1 ? ' · played ' + x.times + ' times' : '') + '</span>' : x.status === "next" ? '<br><span class="small">Next up</span>' : '') +
+        (x.discover ? '<br><span class="small">🔭 ' + esc(x.discover) + '</span>' : '') + '</p>').join('') + '</div>'; }).join('');
+  const html = '<!--T:next-->' + upCard + '<!--T:journey-->' + jCard + '<!--T:progress-->' + progressCard +
     '<div class="card"><h3>' + esc(d.name) + ' at a glance</h3><p class="tiny">Each subject keeps its own stars, streak, rank and badges. Average session: ' + d.avgMinutes + ' min.</p>' +
     ['english', 'maths'].map(sb => { const x = d.subjects[sb]; return '<div class="qa"><b>' + (sb === "maths" ? "💰 Money Maths" : "📚 Love English") + '</b><br>' + x.sessions + ' sessions · ⭐ ' + x.stars + ' · 🔥 ' + x.streak.count + '-day streak (best ' + x.streak.best + ', ' + x.streak.freezes + ' freeze' + (x.streak.freezes === 1 ? '' : 's') + ' left) · ' + esc(x.rank.icon + ' ' + x.rank.title) + ' · ' + x.badges + ' badges</div>'; }).join('') +
     '<p class="tiny" style="margin-top:10px">' + d.words.length + ' words and skills collected (' + counts.gold + ' gold, ' + counts.silver + ' silver, ' + counts.bronze + ' bronze)</p></div>' +
 
-    '<div class="card"><h3>Words and skills that need another look</h3>' + (struggling.length
+    '<!--T:work--><div class="card"><h3>Words and skills that need another look</h3>' + (struggling.length
       ? '<div class="scroll"><table><tr><th>Word or skill</th><th>Right</th><th>Wrong</th><th>Next review</th></tr>' + struggling.map(w => "<tr><td>" + ico(w.subject) + " <b>" + esc(w.label || w.w) + "</b>" + (w.subject === "maths" ? " <span class=\"small\">Level " + (w.lvl || 1) + "</span>" : "") + "<br><span class=\"small\">" + esc(w.mean || "") + "</span></td><td>" + w.right + '</td><td class="warn">' + w.wrong + "</td><td>" + esc(w.due) + "</td></tr>").join("") + "</table></div>"
       : '<p class="tiny">Nothing yet. Words show up here when she gets them wrong more often than right.</p>') + "</div>" +
 
@@ -77,7 +82,7 @@ async function load() {
 
     '<div class="card"><h3>Questions she asked Hooty</h3>' + (d.coachLog.length ? d.coachLog.map(c => '<div class="qa"><b>' + esc(c.q) + '</b><br><span class="small">' + esc(c.date) + "</span><br>" + esc(c.a || "(no answer)") + "</div>").join("") : '<p class="tiny">' + (d.ai.enabled ? "None yet." : "Live Hooty is off. Add ANTHROPIC_API_KEY on the server to switch it on.") + "</p>") + "</div>" +
 
-    '<details class="card"><summary><b>Manage quests and settings</b> <span class="small">(for parents)</span></summary>' +
+    '<!--T:manage-->' +
     '<div class="card"><h3>Quests (' + d.quests.length + ')</h3>' + d.quests.map(q => '<p>' + (q.done ? "✓ " : "") + ico(q.subject) + " <b>" + q.id + " · " + esc(q.title) + "</b> <span class=\"small\">" + (q.kind === "grammar" ? "grammar" : esc((q.words || []).join(", "))) + "</span>" +
       (q.generated ? ' <button class="mini" data-del="' + q.id + '">Remove</button>' : "") + "</p>").join("") + "</div>" +
 
@@ -90,7 +95,20 @@ async function load() {
       : '<p class="tiny">Add ANTHROPIC_API_KEY on the server to create new quests with Claude.</p>') + "</div>" +
 
     '<div class="card"><h3>Settings</h3><p class="tiny">Live Hooty: ' + (d.ai.enabled ? "on (" + esc(d.ai.coachModel) + ", up to " + d.ai.coachLimit + " questions a day)" : "off") + '<br>Data folder: ' + esc(d.dataDir) + '</p>' +
-    '<label class="small" for="rs">Reset all progress (stars, words, badges). Type RESET:</label><input class="field" id="rs" placeholder="RESET"><div class="actions" style="margin-top:12px"><button class="btn alt" id="rsGo">Reset progress</button></div></div></details>';
+    '<label class="small" for="rs">Reset all progress (stars, words, badges). Type RESET:</label><input class="field" id="rs" placeholder="RESET"><div class="actions" style="margin-top:12px"><button class="btn alt" id="rsGo">Reset progress</button></div></div>';
+  const parts = html.split(/<!--T:(\w+)-->/); const panes = {};
+  for (let i = 1; i < parts.length; i += 2) panes[parts[i]] = parts[i + 1];
+  const TABS = [["next", "👉 Next up"], ["journey", "🗺️ All lessons"], ["progress", "📈 Progress"], ["work", "📝 Her work"], ["manage", "⚙️ Manage"]];
+  let cur = lsGet("wq_ptab"); if (!panes[cur]) cur = "next";
+  const show = k => {
+    cur = k; try { localStorage.setItem("wq_ptab", k); } catch (e) { /* ignore */ }
+    [].forEach.call(root.querySelectorAll("[data-tab]"), b => b.classList.toggle("on", b.dataset.tab === k));
+    [].forEach.call(root.querySelectorAll("[data-pane]"), s => { s.hidden = s.dataset.pane !== k; });
+  };
+  root.innerHTML = '<div class="ptabs" role="tablist">' + TABS.map(t => '<button class="ptab" role="tab" data-tab="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' +
+    TABS.map(t => '<section data-pane="' + t[0] + '">' + panes[t[0]] + '</section>').join('');
+  [].forEach.call(root.querySelectorAll("[data-tab]"), b => { b.onclick = () => { show(b.dataset.tab); window.scrollTo(0, 0); }; });
+  show(cur);
 
   [].forEach.call(root.querySelectorAll("[data-del]"), b => { b.onclick = async () => {
     if (!confirm("Remove this quest?")) return;

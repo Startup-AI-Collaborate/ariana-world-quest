@@ -1,6 +1,6 @@
 // Minimal service worker: lets the app install to the home screen and open fast.
 // Pages and scripts are fetched fresh when online (so updates show up), cached copies are the offline fallback.
-const CACHE = "wq-shell-v2";
+const CACHE = "wq-shell-v4";
 const SHELL = ["/", "/style.css", "/app.js", "/maths.js", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

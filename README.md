@@ -2,9 +2,12 @@
 
 Two game-like 15-minute daily subjects behind one home screen (she picks whichever she feels like):
 
-- **📚 Love English** (coach: Hooty the owl): vocabulary, pronunciation and grammar. 8 word quests (32 words) and 3 grammar quests.
-  Every English quest also carries a short **Discovery** (History, Geography or Did-you-know): a 4-sentence reading that reuses that quest’s words, a fun fact and two questions. 4 History, 4 Geography and 3 Did-you-know are built in. Finished discoveries collect in the **Discovery book**.
-- **💰 Money Maths** (coach: Penny the piggy bank): maths for running a real business, from adding bills to profit, percents, discounts and MRP, GST, break-even and budgets. 8 quests, 32 skills. Every problem is generated fresh, so replays never repeat the same numbers.
+- **📚 Love English** (coach: Hooty the owl): 30 lessons in 5 chapters (Word Detective, Sentence Builder, Story Maker, Word Wizard, Author), moving from everyday words to grammar, storytelling, word magic and writing her own story.
+  Every non-boss lesson carries a short **Discovery** (8 History, 8 Geography, 9 Did-you-know): a short reading, a fun fact and two questions. Finished discoveries collect in her Discovery Book. Everything is bundled: no internet and no current affairs.
+- **💰 Money Maths** (coach: Penny the piggy bank): 30 real-world business lessons in 5 chapters (Shop Basics, Buy & Sell, Deals & Bills, Running Costs, Her Business) covering 80 skills, from bills and change to profit, discounts, GST, wages, break-even, forecasting and a business pitch. Every problem is generated fresh, so replays never repeat the same numbers.
+
+**The 60-lesson plan.** Each subject has 5 chapters of 6 lessons. Lessons 1-5 teach. Lesson 6 is that chapter’s **Boss Quest**, built on the spot from the chapter’s own words, grammar or skills (her weakest first). A Boss Quest earns bronze, silver or gold; a rough result suggests a short Practice Time quest. Lesson id = lesson number (`content/plan.js`).
+Lessons are written in `content/` (`quests.js`, `english_*.js`, `discover*.js`, `maths.js`, `maths2.js`) and the maths problem generators in `public/maths.js`. Run `npm test` to check every lesson and generator.
 
 Each quest follows the same loop: warm-up, learn, games, make-it-yours, report. Words and skills come back for review
 (bronze → silver → gold). The two subjects are completely separate: each has its own quests, review boxes, stars, badges, ranks and daily streak, and neither unlocks the other.
@@ -42,10 +45,8 @@ npm test           # server smoke test
 Open the link in Safari (iPad/iPhone) or Chrome (Android) → Share → **Add to Home Screen**.
 It opens full screen like an app. Use the 🔊 button for sound; the mic game needs microphone permission (there is an “I said it out loud” fallback).
 
-## Parent area (`/parent`)
-Streak, time per session, her emoji ratings, words and skills that need another look, sentences and shop results she made,
-what she asked Hooty and Penny, and **Add a new quest** for Love English (needs `ANTHROPIC_API_KEY`). Reset progress lives here too,
-so you can clear the test runs before she starts for real.
+## Progress page (`/parent`)
+Opens with no login, for Ariana or a parent. Tabs: **Next up** (the next lessons in each subject), **All lessons** (every lesson by chapter with done dates, stars and Boss results), **Progress** (lessons finished, discoveries, stars and streaks), **Her work** (tricky words, sessions, sentences, what she asked Hooty and Penny) and **Manage** (add a Love English quest, remove one you added, Reset progress). If `PARENT_PASSCODE` is set, only changes in Manage ask for it.
 
 ## Adding quests
 - **Love English:** use the parent area (you can ask for a History, Geography or Did-you-know discovery to be included), or append to `content/quests.js` and `content/discover.js`.
