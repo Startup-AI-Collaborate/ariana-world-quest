@@ -156,7 +156,9 @@ const srv = app.listen(0, async () => {
 
     await call("/api/session/rate", { method: "POST", body: JSON.stringify({ sid: "s4", ratings: { play: "😍" } }) });
 
-    ok((await call("/api/parent")).status === 401, "parent area needs the passcode");
+    r = await call("/api/parent");
+    ok(r.status === 200 && r.body.upcoming && r.body.upcoming.english.length && r.body.upcoming.maths.length, "progress page opens with no login and lists what is coming up");
+    ok((await call("/api/parent/reset", { method: "POST", body: JSON.stringify({ confirm: "RESET" }) })).status === 401, "changes need the optional passcode when one is set");
     r = await call("/api/parent", {}, { "x-parent": "pp" });
     ok(r.status === 200 && r.body.sessions.length >= 4 && r.body.sentences.length >= 1, "parent dashboard returns sessions and sentences");
     ok(r.body.subjects.maths.sessions >= 1 && r.body.subjects.maths.stars >= 12 && r.body.quests.some(q => q.subject === "maths") && r.body.words.some(w => w.subject === "maths"), "parent dashboard covers maths too");

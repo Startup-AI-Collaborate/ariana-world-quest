@@ -33,7 +33,7 @@ npm test           # server smoke test
 3. **Add a Volume** to the service and mount it at `/data`. Without this, progress is lost on every deploy.
 4. Open **Variables** and add (see `.env.example`):
    - `DATA_DIR` = `/data`
-   - `PARENT_PASSCODE` = a code only you know
+   - `PARENT_PASSCODE` = (optional) a code needed only to add/remove quests or reset; the progress page never asks for a login
    - `ANTHROPIC_API_KEY` = your key (optional, for live Hooty and new quests)
    - `ACCESS_CODE` = optional family code that locks the whole app
 5. **Settings → Networking → Generate Domain**, then open the link.

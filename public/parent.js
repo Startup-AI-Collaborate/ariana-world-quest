@@ -4,7 +4,7 @@ const $ = s => document.querySelector(s);
 const root = $("#root");
 const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
-let PASS = (function () { try { return sessionStorage.getItem("wq_parent") || ""; } catch (e) { return ""; } })();
+let PASS = (function () { try { return sessionStorage.getItem("wq_parent") || ""; } catch (e) { return ""; } })();  // only used if the server sets an optional passcode for changes
 let tt;
 function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("on"), 3000); }
 
@@ -18,10 +18,15 @@ async function api(path, opts) {
   return j;
 }
 
-function login(msg) {
-  root.innerHTML = '<div class="card"><p class="tiny">' + esc(msg || "Enter the parent passcode.") + '</p><input class="field" id="pp" type="password" placeholder="Parent passcode" autocomplete="current-password"><div class="actions" style="margin-top:12px"><button class="btn" id="go">Open</button></div></div>';
-  const go = () => { PASS = $("#pp").value; try { sessionStorage.setItem("wq_parent", PASS); } catch (e) { /* ignore */ } load(); };
-  $("#go").onclick = go; $("#pp").onkeydown = e => { if (e.key === "Enter") go(); };
+async function change(path, opts) {
+  try { return await api(path, opts); }
+  catch (e) {
+    if (e.status !== 401) throw e;
+    const pw = prompt("This server asks for a passcode to make changes:");
+    if (!pw) throw e;
+    PASS = pw; try { sessionStorage.setItem("wq_parent", PASS); } catch (x) { /* ignore */ }
+    return api(path, opts);
+  }
 }
 
 const medalIcon = { bronze: "🥉", silver: "🥈", gold: "🥇" };
@@ -30,7 +35,7 @@ const mins = s => (s / 60).toFixed(1) + " min";
 async function load() {
   let d;
   try { d = await api("/api/parent"); }
-  catch (e) { if (e.status === 401) { login(PASS ? "That passcode didn’t work." : null); return; } if (e.status === 503) { root.innerHTML = '<div class="card"><p>' + esc(e.message) + "</p></div>"; return; } root.innerHTML = '<div class="card"><p>' + esc(e.message) + "</p></div>"; return; }
+  catch (e) { root.innerHTML = '<div class="card"><p>' + esc(e.message) + "</p></div>"; return; }
 
   const struggling = d.words.filter(w => w.wrong > w.right || (w.box === 1 && w.seen > 1)).sort((a, b) => b.wrong - a.wrong);
   const counts = { bronze: 0, silver: 0, gold: 0 }; d.words.forEach(w => counts[w.medal]++);
@@ -46,7 +51,16 @@ async function load() {
     '<p style="margin:12px 0 4px"><b>🔭 Discoveries in Love English</b></p>' +
     Object.keys(CATN).map(k => '<div>' + CATN[k] + ': <b>' + dc.cats[k].done + ' of ' + dc.cats[k].total + '</b>' + bar(dc.cats[k].done, dc.cats[k].total) + '</div>').join('') +
     '<p class="tiny" style="margin:6px 0 0">Discovery questions right on the first try: ' + (pct === null ? 'none yet' : dc.firstTryRight + ' of ' + dc.asked + ' (' + pct + '%)') + '</p></div>';
-  root.innerHTML = progressCard +
+  const KIND = { words: "Words", grammar: "Grammar", maths: "Real-world maths" };
+  const upCard = '<div class="card"><h3>Coming up next</h3>' + ['english', 'maths'].map(sb => {
+    const u = d.upcoming[sb];
+    return '<div class="qa"><b>' + (sb === "maths" ? "💰 Money Maths" : "📚 Love English") + '</b><br>' + (u.length
+      ? u.map((q, i) => '<p style="margin:8px 0 0">' + (i === 0 ? '👉 <b>Next: ' : '<span class="small">Then:</span> <b>') + esc(q.title) + '</b> <span class="small">(' + (KIND[q.kind] || q.kind) + ')</span>' +
+        (q.topics.length ? '<br><span class="small">' + (sb === "maths" ? "Skills: " : "Words: ") + esc(q.topics.slice(0, 6).join(", ")) + '</span>' : '') +
+        (q.discover ? '<br><span class="small">' + esc(q.discover.emoji || "🔭") + ' Discovery: ' + esc(q.discover.title) + '</span>' : '') + '</p>').join('')
+      : '<p class="tiny">All lessons finished! Practice quests keep the skills fresh.</p>') + '</div>';
+  }).join('') + '</div>';
+  root.innerHTML = upCard + progressCard +
     '<div class="card"><h3>' + esc(d.name) + ' at a glance</h3><p class="tiny">Each subject keeps its own stars, streak, rank and badges. Average session: ' + d.avgMinutes + ' min.</p>' +
     ['english', 'maths'].map(sb => { const x = d.subjects[sb]; return '<div class="qa"><b>' + (sb === "maths" ? "💰 Money Maths" : "📚 Love English") + '</b><br>' + x.sessions + ' sessions · ⭐ ' + x.stars + ' · 🔥 ' + x.streak.count + '-day streak (best ' + x.streak.best + ', ' + x.streak.freezes + ' freeze' + (x.streak.freezes === 1 ? '' : 's') + ' left) · ' + esc(x.rank.icon + ' ' + x.rank.title) + ' · ' + x.badges + ' badges</div>'; }).join('') +
     '<p class="tiny" style="margin-top:10px">' + d.words.length + ' words and skills collected (' + counts.gold + ' gold, ' + counts.silver + ' silver, ' + counts.bronze + ' bronze)</p></div>' +
@@ -63,6 +77,7 @@ async function load() {
 
     '<div class="card"><h3>Questions she asked Hooty</h3>' + (d.coachLog.length ? d.coachLog.map(c => '<div class="qa"><b>' + esc(c.q) + '</b><br><span class="small">' + esc(c.date) + "</span><br>" + esc(c.a || "(no answer)") + "</div>").join("") : '<p class="tiny">' + (d.ai.enabled ? "None yet." : "Live Hooty is off. Add ANTHROPIC_API_KEY on the server to switch it on.") + "</p>") + "</div>" +
 
+    '<details class="card"><summary><b>Manage quests and settings</b> <span class="small">(for parents)</span></summary>' +
     '<div class="card"><h3>Quests (' + d.quests.length + ')</h3>' + d.quests.map(q => '<p>' + (q.done ? "✓ " : "") + ico(q.subject) + " <b>" + q.id + " · " + esc(q.title) + "</b> <span class=\"small\">" + (q.kind === "grammar" ? "grammar" : esc((q.words || []).join(", "))) + "</span>" +
       (q.generated ? ' <button class="mini" data-del="' + q.id + '">Remove</button>' : "") + "</p>").join("") + "</div>" +
 
@@ -75,24 +90,25 @@ async function load() {
       : '<p class="tiny">Add ANTHROPIC_API_KEY on the server to create new quests with Claude.</p>') + "</div>" +
 
     '<div class="card"><h3>Settings</h3><p class="tiny">Live Hooty: ' + (d.ai.enabled ? "on (" + esc(d.ai.coachModel) + ", up to " + d.ai.coachLimit + " questions a day)" : "off") + '<br>Data folder: ' + esc(d.dataDir) + '</p>' +
-    '<label class="small" for="rs">Reset all progress (stars, words, badges). Type RESET:</label><input class="field" id="rs" placeholder="RESET"><div class="actions" style="margin-top:12px"><button class="btn alt" id="rsGo">Reset progress</button></div></div>';
+    '<label class="small" for="rs">Reset all progress (stars, words, badges). Type RESET:</label><input class="field" id="rs" placeholder="RESET"><div class="actions" style="margin-top:12px"><button class="btn alt" id="rsGo">Reset progress</button></div></div></details>';
 
   [].forEach.call(root.querySelectorAll("[data-del]"), b => { b.onclick = async () => {
     if (!confirm("Remove this quest?")) return;
-    try { await api("/api/parent/quest/" + b.dataset.del, { method: "DELETE" }); toast("Removed"); load(); } catch (e) { toast(e.message); }
+    try { await change("/api/parent/quest/" + b.dataset.del, { method: "DELETE" }); toast("Removed"); load(); } catch (e) { toast(e.message); }
   }; });
   const uw = $("#useWeak");
   if (uw) uw.onclick = () => { $("#gk").value = "words"; $("#gf").value = "She finds these words tricky: " + d.weak.english.join(", ") + ". Choose new words of a similar kind, in everyday situations, so those ideas get more practice."; };
   const gen = $("#gen");
   if (gen) gen.onclick = async () => {
+    if (!confirm("Create a new quest? This uses your Anthropic credits.")) return;
     gen.disabled = true; $("#genMsg").textContent = "Writing your quest… this takes up to a minute.";
     try {
-      const r = await api("/api/parent/generate", { method: "POST", body: JSON.stringify({ kind: $("#gk").value, theme: $("#gt").value, focus: $("#gf").value, discover: $("#gd").value }) });
+      const r = await change("/api/parent/generate", { method: "POST", body: JSON.stringify({ kind: $("#gk").value, theme: $("#gt").value, focus: $("#gf").value, discover: $("#gd").value }) });
       toast("Added: " + r.quest.title); load();
     } catch (e) { $("#genMsg").textContent = e.message; gen.disabled = false; }
   };
   $("#rsGo").onclick = async () => {
-    try { await api("/api/parent/reset", { method: "POST", body: JSON.stringify({ confirm: $("#rs").value }) }); toast("Progress reset"); load(); } catch (e) { toast(e.message); }
+    try { await change("/api/parent/reset", { method: "POST", body: JSON.stringify({ confirm: $("#rs").value }) }); toast("Progress reset"); load(); } catch (e) { toast(e.message); }
   };
 }
 

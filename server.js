@@ -10,7 +10,7 @@ const AI = require("./lib/ai");
 const PORT = +process.env.PORT || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const ACCESS = process.env.ACCESS_CODE || "";          // optional family code for the whole app
-const PARENT = process.env.PARENT_PASSCODE || "";      // required to open the parent area
+const PARENT = process.env.PARENT_PASSCODE || "";      // optional: if set, adding/removing quests and Reset need it. The progress page itself is always open.
 const COACH_LIMIT = +process.env.COACH_DAILY_LIMIT || 60;
 
 const store = new Store(DATA_DIR);
@@ -83,7 +83,7 @@ app.use("/api", (req, res, next) => {
   next();
 });
 function parentOnly(req, res, next) {
-  if (!PARENT) return res.status(503).json({ error: "Set PARENT_PASSCODE on the server to open the parent area." });
+  if (!PARENT) return next();
   if (tooMany(req.ip)) return res.status(429).json({ error: "Too many tries. Please wait a bit." });
   if (!safeEq(req.get("x-parent") || "", PARENT)) { noteFail(req.ip); return res.status(401).json({ error: "parent" }); }
   next();
@@ -410,7 +410,7 @@ app.post("/api/coach", wrap(async (req, res) => {
 }));
 
 /* ---------- parent area ---------- */
-app.get("/api/parent", parentOnly, wrap(async (req, res) => {
+app.get("/api/parent", wrap(async (req, res) => {
   const st = await store.read();
   const quests = C.all(st);
   const today = isoToday();
@@ -455,6 +455,16 @@ app.get("/api/parent", parentOnly, wrap(async (req, res) => {
     quests: quests.map(q => ({ subject: "english", id: q.id, title: q.title, kind: q.kind, generated: (st.generated || []).some(g => g.id === q.id), done: st.completed.some(c => recSubj(c) === "english" && c.quest === q.id), words: q.words ? q.words.map(w => w.w) : undefined }))
       .concat(M.quests.map(q => ({ subject: "maths", id: q.id, title: q.title, kind: "maths", generated: false, done: st.completed.some(c => recSubj(c) === "maths" && c.quest === q.id), words: q.skills.map(id => M.SKILLS[id].name) }))),
     currentQuest: st.currentQuest, mathsCurrentQuest: st.maths.currentQuest,
+    upcoming: SUBJECTS.reduce((acc, sb) => {
+      const doneIds = new Set(st.completed.filter(c => recSubj(c) === sb && !c.practice).map(c => c.quest));
+      const cur = curOf(st, sb);
+      acc[sb] = questsOf(st, sb).filter(q => !doneIds.has(q.id)).sort((a, b) => (a.id === cur ? -1 : b.id === cur ? 1 : 0)).slice(0, 5).map(q => ({
+        id: q.id, title: q.title, kind: sb === "maths" ? "maths" : q.kind, emoji: q.emoji || null,
+        topics: sb === "maths" ? (q.skills || []).map(id => (M.SKILLS[id] ? M.SKILLS[id].name : id)) : (q.words ? q.words.map(w => w.w) : []),
+        discover: q.discover ? { cat: q.discover.cat, title: q.discover.title, emoji: q.discover.emoji } : null
+      }));
+      return acc;
+    }, {}),
     ai: { enabled: AI.enabled(), coachModel: process.env.COACH_MODEL || "claude-haiku-5-5", genModel: process.env.GEN_MODEL || "claude-sonnet-5-5", coachLimit: COACH_LIMIT },
     dataDir: DATA_DIR
   });

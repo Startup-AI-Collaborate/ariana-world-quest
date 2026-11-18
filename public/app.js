@@ -265,7 +265,7 @@ function top() {
   stage.innerHTML =
     '<div class="subjgrid"><button class="subj eng" id="sEng"><span class="big" aria-hidden="true">📚</span><span><b>Love English</b><small>' + sub("english") + '</small></span></button>' +
     '<button class="subj mth" id="sMath"><span class="big" aria-hidden="true">💰</span><span><b>Money Maths</b><small>' + sub("maths") + '</small></span></button></div>' +
-    '<p class="tiny center"><a href="/parent">Parent area</a></p>';
+    '<p class="tiny center"><a href="/parent">Progress &amp; coming up</a></p>';
   $("#sEng").onclick = () => enter("english");
   $("#sMath").onclick = () => enter("maths");
 }
