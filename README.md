@@ -3,7 +3,7 @@
 Two game-like 15-minute daily subjects behind one home screen (she picks whichever she feels like):
 
 - **📚 Love English** (coach: Hooty the owl): 30 lessons in 5 chapters (Word Detective, Sentence Builder, Story Maker, Word Wizard, Author), moving from everyday words to grammar, storytelling, word magic and writing her own story.
-  Every non-boss lesson carries a short **Discovery** (8 History, 8 Geography, 9 Did-you-know): a short reading, a fun fact and two questions. Finished discoveries collect in her Discovery Book. Everything is bundled: no internet and no current affairs.
+  Every lesson carries a short **Discovery** (8 History, 8 Geography, 9 Did-you-know, and a **Maths magic** story about numbers and measuring at each Boss Quest): a short reading, a fun fact and two questions. Finished discoveries collect in her Discovery Book. Everything is bundled: no internet and no current affairs.
 - **💰 Money Maths** (coach: Penny the piggy bank): 30 real-world business lessons in 5 chapters (Shop Basics, Buy & Sell, Deals & Bills, Running Costs, Her Business) covering 80 skills, from bills and change to profit, discounts, GST, wages, break-even, forecasting and a business pitch. Every problem is generated fresh, so replays never repeat the same numbers.
 
 **The 60-lesson plan.** Each subject has 5 chapters of 6 lessons. Lessons 1-5 teach. Lesson 6 is that chapter’s **Boss Quest**, built on the spot from the chapter’s own words, grammar or skills (her weakest first). A Boss Quest earns bronze, silver or gold; a rough result suggests a short Practice Time quest. Lesson id = lesson number (`content/plan.js`).
@@ -13,7 +13,7 @@ Each quest follows the same loop: warm-up, learn, games, make-it-yours, report. 
 (bronze → silver → gold). The two subjects are completely separate: each has its own quests, review boxes, stars, badges, ranks and daily streak, and neither unlocks the other.
 
 ## How the app adapts to her
-The path itself is fixed: finishing a quest always unlocks the next one, and nothing is ever locked behind a score.
+There is a suggested path (finishing a lesson moves "Up next" to the one after it), but nothing is locked: **All lessons** lists every lesson with the words, rules or skills it teaches, its discovery and its games, and she can start any of them. A lesson she has never finished always counts as done when she finishes it, in any order. Each step of a lesson is saved on the device, so if the app closes mid-lesson she can **Carry on** from that step instead of starting again.
 Around the path the app adapts:
 - **Review:** words and skills she gets wrong come back tomorrow; right ones come back after 3, 7, 14 and 30 days (bronze → silver → gold).
 - **Practice time:** when three or more words or skills are shaky, an optional 10-minute practice quest appears on that subject’s home screen, built only from those.

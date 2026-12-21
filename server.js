@@ -44,6 +44,18 @@ const unitsOf = (st, s) => (s === "maths" ? st.maths.units : st.words);
 const PLAN = require("./content/plan");
 const curOf = (st, s) => bag(st, s).currentQuest;
 const recSubj = c => c.subject || "english";
+// Lessons she has finished at least once. "finished" is kept apart from the session log (which is trimmed to 400)
+// so a lesson never goes back to "not done".
+function doneSet(st, sb) {
+  const o = bag(st, sb);
+  return new Set((Array.isArray(o.finished) ? o.finished : []).concat(st.completed.filter(c => recSubj(c) === sb && !c.practice).map(c => c.quest)));
+}
+// The lesson to suggest next: the first unfinished one from where she got to last, otherwise the first unfinished one anywhere.
+// Any lesson can be picked from the lesson list, so this is only a suggestion.
+function nextOf(st, sb) {
+  const qs = questsOf(st, sb), done = doneSet(st, sb), cur = curOf(st, sb) || 1;
+  return qs.find(q => q.id >= cur && !done.has(q.id)) || qs.find(q => !done.has(q.id)) || null;
+}
 const qBadgeId = (s, id) => (s === "maths" ? "mquest:" : "quest:") + id;
 function unitMeta(st, s) {
   if (s === "maths") {
@@ -188,8 +200,8 @@ function overview(st, today) {
   const out = {};
   SUBJECTS.forEach(sb => {
     const qs = questsOf(st, sb), units = unitsOf(st, sb), o = bag(st, sb);
-    const next = qs.find(q => q.id >= o.currentQuest) || null;
-    const done = new Set(st.completed.filter(c => recSubj(c) === sb && !c.practice).map(c => c.quest));
+    const next = nextOf(st, sb);
+    const done = doneSet(st, sb);
     out[sb] = {
       next: next && { id: next.id, title: next.title, kind: next.kind, emoji: next.emoji },
       total: qs.length, done: done.size,
@@ -201,20 +213,49 @@ function overview(st, today) {
   return out;
 }
 
+// What the lesson list shows for one lesson: what she will learn, the games, its discovery, and how she has done.
+const GAMES = {
+  words: ["Match the twins", "Drag the word", "Meaning quiz", "Silly sentence check", "Say the word", "Make your own sentence"],
+  grammar: ["Fill the gap", "Spot the mistake", "Read it aloud", "Unscramble sentences"],
+  maths: ["Quick-sums match", "Drag the answer", "Quiz", "Spot the slip", "Type the answer", "Shop challenge"]
+};
+function lessonInfo(st, sb, q, done, plays) {
+  const p = plays[q.id] || { times: 0, best: 0 };
+  let learn = [], kind = q.boss ? "boss" : sb === "maths" ? "maths" : q.kind;
+  if (q.boss) {
+    learn = questsOf(st, sb).filter(x => !x.boss && x.id < q.id && PLAN.chapterOf(x.id) === q.chapter).map(x => x.title);
+  } else if (sb === "maths") {
+    learn = (q.skills || []).map(id => (M.SKILLS[id] ? { t: M.SKILLS[id].name, d: M.SKILLS[id].mean } : { t: id, d: "" }));
+  } else if (q.kind === "words") {
+    learn = (q.words || []).map(w => ({ t: w.w, d: w.mean }));
+  } else {
+    learn = (q.rules || []).map(r => ({ t: r.t, d: r.ex || "" }));
+  }
+  const gk = q.boss ? (sb === "maths" ? "maths" : q.bossKind === "grammar" ? "grammar" : "words") : sb === "maths" ? "maths" : q.kind;
+  return {
+    id: q.id, title: q.title, kind, emoji: q.emoji, chapter: PLAN.chapterOf(q.id), boss: !!q.boss,
+    done: done.has(q.id), times: p.times, best: p.best,
+    intro: q.intro || "", learn, games: GAMES[gk] || [],
+    discover: q.discover ? { cat: q.discover.cat, title: q.discover.title, emoji: q.discover.emoji, place: q.discover.place || "" } : null
+  };
+}
+
 function publicState(st, today, sb) {
   const quests = questsOf(st, sb);
   const meta = unitMeta(st, sb);
   const o = bag(st, sb);
-  const done = new Set(st.completed.filter(c => recSubj(c) === sb && !c.practice).map(c => c.quest));
+  const done = doneSet(st, sb);
   const words = Object.entries(unitsOf(st, sb)).map(([w, v]) => ({
     w, label: (meta[w] && meta[w].label) || w, box: v.box, lvl: v.lvl || 1, medal: medal(v.box), due: v.due, isDue: v.due <= today,
     seen: v.seen, right: v.right, wrong: v.wrong,
     mean: meta[w] && meta[w].mean, say: meta[w] && meta[w].say, emoji: meta[w] && meta[w].emoji
   }));
   const dueWords = words.filter(w => w.isDue && w.mean).sort((a, b) => (a.due < b.due ? -1 : 1)).slice(0, 8);
-  const next = quests.find(q => q.id >= o.currentQuest) || null;
+  const next = nextOf(st, sb);
+  const plays = {};
+  st.completed.forEach(c => { if (recSubj(c) !== sb || c.practice) return; const p = plays[c.quest] = plays[c.quest] || { times: 0, best: 0 }; p.times++; p.best = Math.max(p.best, c.stars || 0); });
   const used = (st.coach.counts && st.coach.counts[today]) || 0;
-  const discoveries = [], discoveryTotals = { history: 0, geography: 0, didyouknow: 0 };
+  const discoveries = [], discoveryTotals = { history: 0, geography: 0, didyouknow: 0, maths: 0 };
   if (sb === "english") quests.forEach(q => {
     if (!q.discover) return;
     discoveryTotals[q.discover.cat]++;
@@ -230,7 +271,7 @@ function publicState(st, today, sb) {
     rank: rankFor(o.badges.length, sb),
     streak: streakView(o, today),
     chapters: PLAN[sb],
-    quests: quests.map(q => ({ id: q.id, title: q.title, kind: q.boss ? "boss" : q.kind, emoji: q.emoji, done: done.has(q.id), chapter: PLAN.chapterOf(q.id), boss: !!q.boss })),
+    quests: quests.map(q => lessonInfo(st, sb, q, done, plays)),
     next: next && { id: next.id, title: next.title, kind: next.kind, emoji: next.emoji },
     currentQuest: o.currentQuest,
     words, dueWords,
@@ -352,6 +393,10 @@ app.post("/api/session", wrap(async (req, res) => {
     if (sid) { const prev = st.completed.find(c => c.sid === sid); if (prev) return prev.result; }
     const units = unitsOf(st, sb);
     const o = bag(st, sb);
+    // The server decides whether this is a replay: a lesson she has never finished always counts as a first finish,
+    // whatever the device thought (it may have opened the lesson from the list or from a saved "carry on" point).
+    const firstFinish = !practice && !doneSet(st, sb).has(quest.id);
+    const replay = !practice && !firstFinish;
 
     const changed = [];
     const wordRes = b.wordRes && typeof b.wordRes === "object" ? b.wordRes : {};
@@ -394,7 +439,11 @@ app.post("/api/session", wrap(async (req, res) => {
     });
     if (st.sentences.length > 200) st.sentences = st.sentences.slice(-200);
 
-    if (!practice && !b.replay && quest.id >= o.currentQuest) o.currentQuest = quest.id + 1;
+    if (firstFinish) {
+      if (!Array.isArray(o.finished)) o.finished = [...doneSet(st, sb)];
+      o.finished.push(quest.id);
+      o.currentQuest = quest.id + 1;                         // carry on from the lesson after the one she just finished
+    }
 
     const ratings = {};
     if (b.ratings && typeof b.ratings === "object") Object.keys(b.ratings).slice(0, 8).forEach(k => { ratings[clip(k, 20)] = clip(b.ratings[k], 8); });
@@ -403,7 +452,7 @@ app.post("/api/session", wrap(async (req, res) => {
 
     const result = { newBadges, changed, stars: o.stars, streak: streakView(o, today), rank: rankFor(o.badges.length, sb) };
     if (stub.boss && !practice) { result.boss = { chapter: stub.chapter, tier: bossTier(wrong, hints), bridge: wrong >= 6 }; }
-    st.completed.push({ sid, subject: sb, practice, tier: result.boss ? result.boss.tier : undefined, quest: quest.id, date: today, ts: Date.now(), seconds, stars, hints, wrong, replay: !!b.replay, ratings, log, result });
+    st.completed.push({ sid, subject: sb, practice, tier: result.boss ? result.boss.tier : undefined, quest: quest.id, date: today, ts: Date.now(), seconds, stars, hints, wrong, replay, ratings, log, result });
     if (st.completed.length > 400) st.completed = st.completed.slice(-400);
     return result;
   });
@@ -461,14 +510,14 @@ app.get("/api/parent", wrap(async (req, res) => {
         const qs = questsOf(st, sb), rec = st.completed.filter(c => recSubj(c) === sb), real = rec.filter(c => !c.practice);
         const week = rec.filter(c => { const d = dayDiff(c.date, today); return d >= 0 && d <= 6; });
         out[sb] = {
-          questsDone: new Set(real.map(c => c.quest)).size, questsTotal: qs.length, sessions: rec.length, practice: rec.length - real.length,
+          questsDone: (ds => qs.filter(q => ds.has(q.id)).length)(doneSet(st, sb)), questsTotal: qs.length, sessions: rec.length, practice: rec.length - real.length,
           minutes: Math.round(rec.reduce((a, c) => a + c.seconds, 0) / 60),
           lastPlayed: rec.length ? rec[rec.length - 1].date : null,
           daysThisWeek: new Set(week.map(c => c.date)).size, minutesThisWeek: Math.round(week.reduce((a, c) => a + c.seconds, 0) / 60)
         };
       });
-      const eq = questsOf(st, "english"), doneIds = new Set(st.completed.filter(c => recSubj(c) === "english" && !c.practice).map(c => c.quest));
-      const cats = { history: { done: 0, total: 0 }, geography: { done: 0, total: 0 }, didyouknow: { done: 0, total: 0 } };
+      const eq = questsOf(st, "english"), doneIds = doneSet(st, "english");
+      const cats = { history: { done: 0, total: 0 }, geography: { done: 0, total: 0 }, didyouknow: { done: 0, total: 0 }, maths: { done: 0, total: 0 } };
       eq.forEach(q => { if (q.discover) { cats[q.discover.cat].total++; if (doneIds.has(q.id)) cats[q.discover.cat].done++; } });
       let right = 0, asked = 0;
       st.completed.forEach(c => { if (recSubj(c) === "english" && !c.practice && c.log && c.log.discover) { right += c.log.discover.first || 0; asked += c.log.discover.total || 0; } });
@@ -489,22 +538,20 @@ app.get("/api/parent", wrap(async (req, res) => {
     chapters: { english: PLAN.english, maths: PLAN.maths },
     currentQuest: st.currentQuest, mathsCurrentQuest: st.maths.currentQuest,
     journey: SUBJECTS.reduce((acc, sb) => {
-      const cur = curOf(st, sb), recs = st.completed.filter(c => recSubj(c) === sb && !c.practice);
-      let nextSeen = false;
+      const recs = st.completed.filter(c => recSubj(c) === sb && !c.practice), doneIds = doneSet(st, sb), nx = nextOf(st, sb);
       acc[sb] = questsOf(st, sb).map((q, i) => {
-        const r = recs.filter(c => c.quest === q.id), done = r.length > 0;
-        const isNext = !done && !nextSeen; if (isNext) nextSeen = true;
+        const r = recs.filter(c => c.quest === q.id), done = doneIds.has(q.id);
+        const isNext = !!nx && nx.id === q.id;
         const tiers = r.map(c => c.tier).filter(Boolean), rank = { gold: 3, silver: 2, bronze: 1 };
         return { n: i + 1, id: q.id, chapter: PLAN.chapterOf(q.id), boss: !!q.boss, tier: tiers.sort((a, b) => rank[b] - rank[a])[0] || null, title: q.title, kind: q.boss ? "boss" : sb === "maths" ? "maths" : q.kind, status: done ? "done" : isNext ? "next" : "later",
-          first: done ? r[0].date : null, times: r.length, best: done ? Math.max(...r.map(c => c.stars || 0)) : 0,
+          first: r.length ? r[0].date : null, times: r.length, best: r.length ? Math.max(...r.map(c => c.stars || 0)) : 0,
           discover: q.discover ? q.discover.title : null };
       });
       return acc;
     }, {}),
     upcoming: SUBJECTS.reduce((acc, sb) => {
-      const doneIds = new Set(st.completed.filter(c => recSubj(c) === sb && !c.practice).map(c => c.quest));
-      const cur = curOf(st, sb);
-      acc[sb] = questsOf(st, sb).filter(q => !doneIds.has(q.id)).sort((a, b) => (a.id === cur ? -1 : b.id === cur ? 1 : 0)).slice(0, 5).map(q => ({
+      const doneIds = doneSet(st, sb), nx = nextOf(st, sb), from = nx ? nx.id : 0;
+      acc[sb] = questsOf(st, sb).filter(q => !doneIds.has(q.id)).sort((a, b) => ((a.id < from) - (b.id < from)) || a.id - b.id).slice(0, 5).map(q => ({
         id: q.id, title: q.title, kind: q.boss ? "boss" : sb === "maths" ? "maths" : q.kind, emoji: q.emoji || null,
         topics: sb === "maths" ? (q.skills || []).map(id => (M.SKILLS[id] ? M.SKILLS[id].name : id)) : (q.words ? q.words.map(w => w.w) : []),
         discover: q.discover ? { cat: q.discover.cat, title: q.discover.title, emoji: q.discover.emoji } : null

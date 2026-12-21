@@ -283,3 +283,7 @@ mark.wd{background:var(--gold);color:#241B5A;border-radius:6px;padding:0 5px;fon
 
 .chap{margin:16px 2px 6px;padding:10px 14px;border-radius:14px;background:var(--card);border:2px solid var(--line)}
 .chap b{display:block;font-size:17px}.chap small{display:block;color:var(--muted);font-weight:700;margin-top:2px}
+/* lesson list: what a lesson teaches */
+.learn{margin:0;padding-left:20px}
+.learn li{margin:0 0 8px;font-weight:700}
+.learn li .tiny{font-weight:600}

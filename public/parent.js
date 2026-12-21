@@ -43,7 +43,7 @@ async function load() {
 
   const pr = d.progress, bar = (a, b) => '<div class="bar" style="margin:6px 0 8px"><i style="width:' + Math.round(100 * a / Math.max(1, b)) + '%"></i></div>';
   const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
-  const CATN = { history: "📜 History", geography: "🌍 Geography", didyouknow: "💡 Did you know" };
+  const CATN = { history: "📜 History", geography: "🌍 Geography", didyouknow: "💡 Did you know", maths: "🔢 Maths magic" };
   const dc = pr.discoveries, pct = dc.asked ? Math.round(100 * dc.firstTryRight / dc.asked) : null;
   const progressCard = '<div class="card"><h3>Lessons finished</h3>' +
     ['english', 'maths'].map(sb => { const p = pr[sb]; return '<div class="qa"><b>' + (sb === "maths" ? "💰 Money Maths" : "📚 Love English") + '</b><br>' + '<b>' + p.questsDone + ' of ' + p.questsTotal + '</b> lessons finished' + bar(p.questsDone, p.questsTotal) +
