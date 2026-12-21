@@ -6,7 +6,7 @@ process.env.DATA_DIR = dir;
 process.env.PARENT_PASSCODE = "pp";
 process.env.ACCESS_CODE = "fam";
 delete process.env.ANTHROPIC_API_KEY;
-const { app } = require("../server");
+const { app, nextGenId } = require("../server");
 const C = require("../lib/content");
 const MM = require("../content/maths");
 
@@ -198,6 +198,26 @@ const srv = app.listen(0, async () => {
     ok(r.status === 200 && r.body.reply === null, "coach falls back cleanly with no API key");
     r = await call("/api/parent/generate", { method: "POST", body: JSON.stringify({ kind: "words" }) }, { "x-parent": "pp" });
     ok(r.status === 503, "generator explains it needs an API key");
+
+    // wrong family codes on one device must not lock out another, and a right code clears the count
+    for (let i = 0; i < 12; i++) await call("/api/state", {}, { "x-access": "bad", "x-forwarded-for": "10.0.0.1" });
+    ok((await call("/api/state", {}, { "x-forwarded-for": "10.0.0.1" })).status === 429, "too many wrong codes pause that device");
+    ok((await call("/api/state", {}, { "x-forwarded-for": "10.0.0.2" })).status === 200, "other devices are not locked out");
+    for (let i = 0; i < 6; i++) await call("/api/state", {}, { "x-access": "bad", "x-forwarded-for": "10.0.0.3" });
+    await call("/api/state", {}, { "x-forwarded-for": "10.0.0.3" });
+    for (let i = 0; i < 6; i++) await call("/api/state", {}, { "x-access": "bad", "x-forwarded-for": "10.0.0.3" });
+    ok((await call("/api/state", {}, { "x-forwarded-for": "10.0.0.3" })).status === 200, "a right code clears earlier wrong tries");
+
+    // backup download
+    const br = await fetch(base + "/api/parent/backup", { headers: { "x-access": "fam" } });
+    const bj = await br.json().catch(() => null);
+    ok(br.status === 200 && /attachment/.test(br.headers.get("content-disposition") || "") && bj && bj.completed.length >= 4 && bj.maths, "backup downloads the whole saved progress");
+    ok((await fetch(base + "/api/parent/backup")).status === 401, "backup still needs the family code when one is set");
+
+    // ids for quests added in Manage are never reused
+    ok(nextGenId({ generated: [], completed: [], genSeq: 0 }) === 31, "first added quest gets id 31");
+    ok(nextGenId({ generated: [], completed: [{ subject: "english", quest: 31 }], genSeq: 31 }) === 32, "a removed quest's id is not given out again");
+    ok(nextGenId({ generated: [], completed: [{ quest: 33 }], genSeq: 0 }) === 34, "ids skip past quests that old sessions mention");
 
     r = await call("/api/parent/reset", { method: "POST", body: JSON.stringify({ confirm: "RESET" }) }, { "x-parent": "pp" });
     r = await call("/api/state?today=2026-11-16");
