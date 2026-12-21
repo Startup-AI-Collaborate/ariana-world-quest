@@ -16,6 +16,9 @@ const COACH_LIMIT = +process.env.COACH_DAILY_LIMIT || 60;
 const store = new Store(DATA_DIR);
 const app = express();
 app.disable("x-powered-by");
+// Railway puts one proxy in front of the app. Trusting that one hop makes req.ip the real device address,
+// so a few wrong passcode tries on one device do not lock out every other device.
+app.set("trust proxy", 1);
 app.use(express.json({ limit: "200kb" }));
 
 /* ---------- helpers ---------- */
@@ -73,6 +76,7 @@ function safeEq(a, b) {
 // tiny brute-force guard for the two passcodes
 const fails = new Map();
 function tooMany(ip) { const f = fails.get(ip); return f && f.n >= 10 && Date.now() - f.t < 15 * 60 * 1000; }
+function clearFails(ip) { fails.delete(ip); }
 function noteFail(ip) { const f = fails.get(ip) || { n: 0, t: 0 }; f.n = Date.now() - f.t > 15 * 60 * 1000 ? 1 : f.n + 1; f.t = Date.now(); fails.set(ip, f); }
 
 app.use("/api", (req, res, next) => {
@@ -80,6 +84,7 @@ app.use("/api", (req, res, next) => {
   if (ACCESS) {
     if (tooMany(req.ip)) return res.status(429).json({ error: "Too many tries. Please wait a bit." });
     if (!safeEq(req.get("x-access") || "", ACCESS)) { noteFail(req.ip); return res.status(401).json({ error: "access" }); }
+    clearFails(req.ip);
   }
   next();
 });
@@ -87,6 +92,7 @@ function parentOnly(req, res, next) {
   if (!PARENT) return next();
   if (tooMany(req.ip)) return res.status(429).json({ error: "Too many tries. Please wait a bit." });
   if (!safeEq(req.get("x-parent") || "", PARENT)) { noteFail(req.ip); return res.status(401).json({ error: "parent" }); }
+  clearFails(req.ip);
   next();
 }
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -516,6 +522,21 @@ app.get("/api/parent", wrap(async (req, res) => {
   });
 }));
 
+// A whole copy of her progress, to keep somewhere safe. Open like the rest of the progress page (the family code still applies if set).
+app.get("/api/parent/backup", wrap(async (req, res) => {
+  const st = await store.read();
+  res.set("Cache-Control", "no-store");
+  res.attachment("ariana-quests-backup-" + isoToday() + ".json");
+  res.send(JSON.stringify(st, null, 1));
+}));
+
+// Ids for quests added in Manage never repeat, even after one is removed, so old sessions never point at a different quest.
+function nextGenId(st) {
+  const ids = C.all(st).map(x => x.id)
+    .concat(st.completed.filter(c => recSubj(c) === "english").map(c => +c.quest || 0), [st.genSeq || 0]);
+  return Math.max(0, ...ids) + 1;
+}
+
 app.post("/api/parent/generate", parentOnly, wrap(async (req, res) => {
   if (!AI.enabled()) throw httpErr(503, "Set ANTHROPIC_API_KEY on the server to create new quests.");
   const kind = req.body && req.body.kind === "grammar" ? "grammar" : "words";
@@ -528,7 +549,8 @@ app.post("/api/parent/generate", parentOnly, wrap(async (req, res) => {
   const example = quests.find(x => x.kind === kind);
   const q = await AI.generateQuest({ kind, theme, focus, taught, example, validate: C.validateQuest, discoverCat });
   await store.update(s => {
-    q.id = Math.max(0, ...C.all(s).map(x => x.id)) + 1;
+    q.id = nextGenId(s);
+    s.genSeq = q.id;
     s.generated.push(q);
   });
   res.json({ ok: true, quest: { id: q.id, title: q.title, kind: q.kind, words: q.words ? q.words.map(w => w.w) : undefined } });
@@ -547,10 +569,10 @@ app.delete("/api/parent/quest/:id", parentOnly, wrap(async (req, res) => {
 app.post("/api/parent/reset", parentOnly, wrap(async (req, res) => {
   if (!req.body || req.body.confirm !== "RESET") throw httpErr(400, "Type RESET to confirm");
   await store.update(st => {
-    const keep = st.generated || [];
+    const keep = st.generated || [], genSeq = st.genSeq || 0;
     const fresh = require("./lib/store").defaults();
     Object.keys(st).forEach(k => delete st[k]);
-    Object.assign(st, fresh, { generated: keep });
+    Object.assign(st, fresh, { generated: keep, genSeq });
   });
   res.json({ ok: true });
 }));
@@ -573,4 +595,4 @@ app.use((err, req, res, next) => {          // eslint-disable-line no-unused-var
 if (require.main === module) {
   app.listen(PORT, () => console.log(`Word Quest running on port ${PORT} (data: ${DATA_DIR})`));
 }
-module.exports = { app, store };
+module.exports = { app, store, nextGenId };
