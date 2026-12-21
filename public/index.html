@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ariana’s Quests</title>
-<meta name="theme-color" content="#7A5CFF">
+<meta name="theme-color" content="#1E2A8A">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Quests">
@@ -13,17 +13,17 @@
 <link rel="icon" href="/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <div id="app">
   <header id="top">
-    <button class="pill" id="homeBtn" aria-label="Home">🏠</button>
+    <button class="pill" id="homeBtn" aria-label="Home"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v10H3z"/><path d="M9.5 21v-6h5v6"/></svg></button>
     <div class="brand">Word Quest</div>
-    <span class="pill" id="stars">⭐ 0</span>
+    <span class="pill" id="stars">★ 0</span>
     <span class="pill" id="clock" aria-label="Time spent" hidden>00:00</span>
-    <button class="pill" id="snd" aria-label="Sound on or off">🔊</button>
+    <button class="pill" id="snd" aria-label="Sound on or off"></button>
   </header>
   <div id="questChrome" hidden>
     <ul id="track"></ul>
@@ -33,45 +33,27 @@
   <section id="coach" aria-live="polite">
     <div id="mascot">
     <svg id="owl" viewBox="0 0 100 100" aria-hidden="true">
-      <path d="M20 54 Q8 76 28 90 Q26 72 29 56Z" fill="var(--owl-dark)"/>
-      <path d="M80 54 Q92 76 72 90 Q74 72 71 56Z" fill="var(--owl-dark)"/>
-      <ellipse cx="50" cy="58" rx="30" ry="34" fill="var(--owl)"/>
-      <path d="M24 32 L29 10 L43 27Z" fill="var(--owl)"/>
-      <path d="M76 32 L71 10 L57 27Z" fill="var(--owl)"/>
-      <ellipse cx="50" cy="70" rx="19" ry="21" fill="var(--belly)"/>
-      <circle cx="38" cy="43" r="12" fill="#fff"/>
-      <circle cx="62" cy="43" r="12" fill="#fff"/>
-      <circle cx="39" cy="44" r="5.5" fill="#241B5A"/>
-      <circle cx="61" cy="44" r="5.5" fill="#241B5A"/>
-      <circle cx="41" cy="42" r="1.8" fill="#fff"/>
-      <circle cx="63" cy="42" r="1.8" fill="#fff"/>
-      <circle cx="38" cy="43" r="14" fill="none" stroke="#FFB42E" stroke-width="2.5"/>
-      <circle cx="62" cy="43" r="14" fill="none" stroke="#FFB42E" stroke-width="2.5"/>
-      <path d="M45 53 L55 53 L50 63Z" fill="#FFB42E"/>
-      <ellipse cx="40" cy="94" rx="7" ry="3.5" fill="#FFB42E"/>
-      <ellipse cx="60" cy="94" rx="7" ry="3.5" fill="#FFB42E"/>
-        </svg>
+      <path d="M18 34l8-20 14 14h20l14-14 8 20v32a32 32 0 0 1-64 0z" fill="#FFD23F"/>
+      <circle cx="38" cy="48" r="11" fill="#FFFFFF"/><circle cx="62" cy="48" r="11" fill="#FFFFFF"/>
+      <circle cx="40" cy="49" r="5" fill="#111111"/><circle cx="60" cy="49" r="5" fill="#111111"/>
+      <path d="M45 62h10l-5 8z" fill="#111111"/>
+    </svg>
     <svg id="pig" viewBox="0 0 100 100" aria-hidden="true" hidden>
-      <path d="M26 40 L22 18 L42 30Z" fill="#FF6F9C"/>
-      <path d="M74 40 L78 18 L58 30Z" fill="#FF6F9C"/>
-      <ellipse cx="50" cy="60" rx="36" ry="30" fill="#FF8FB1"/>
-      <rect x="38" y="31" width="24" height="5" rx="2.5" fill="#C2185B"/>
-      <circle cx="50" cy="17" r="10" fill="#FFB42E" stroke="#C98300" stroke-width="2.5"/>
-      <text x="50" y="22" text-anchor="middle" font-size="14" font-weight="800" fill="#C98300" font-family="sans-serif">₹</text>
-      <circle cx="36" cy="52" r="8" fill="#fff"/><circle cx="64" cy="52" r="8" fill="#fff"/>
-      <circle cx="37" cy="53" r="4" fill="#241B5A"/><circle cx="63" cy="53" r="4" fill="#241B5A"/>
-      <circle cx="38.5" cy="51.5" r="1.4" fill="#fff"/><circle cx="64.5" cy="51.5" r="1.4" fill="#fff"/>
-      <ellipse cx="50" cy="70" rx="15" ry="10" fill="#FFC2D6"/>
-      <ellipse cx="45" cy="70" rx="2.5" ry="3.5" fill="#C2185B"/><ellipse cx="55" cy="70" rx="2.5" ry="3.5" fill="#C2185B"/>
-      <ellipse cx="32" cy="90" rx="8" ry="4" fill="#FF6F9C"/><ellipse cx="68" cy="90" rx="8" ry="4" fill="#FF6F9C"/>
+      <path d="M22 42l-4-24 20 13zM78 42l4-24-20 13z" fill="#FFD23F"/>
+      <ellipse cx="50" cy="60" rx="38" ry="31" fill="#FFD23F"/>
+      <rect x="40" y="32" width="20" height="5" fill="#111111"/>
+      <circle cx="37" cy="51" r="8" fill="#FFFFFF"/><circle cx="63" cy="51" r="8" fill="#FFFFFF"/>
+      <circle cx="38" cy="52" r="4" fill="#111111"/><circle cx="62" cy="52" r="4" fill="#111111"/>
+      <ellipse cx="50" cy="71" rx="14" ry="9.5" fill="#111111"/>
+      <ellipse cx="45" cy="71" rx="2.6" ry="3.6" fill="#FFD23F"/><ellipse cx="55" cy="71" rx="2.6" ry="3.6" fill="#FFD23F"/>
     </svg>
   </div>
     <div class="bubble">
       <p id="bubbleText"></p>
       <div class="tools">
-        <button class="mini" id="hearBtn" aria-label="Read aloud">🔊 Hear</button>
-        <button class="mini" id="helpBtn" hidden>💡 Help me</button>
-        <button class="mini" id="askBtn" hidden>💬 Ask Hooty</button>
+        <button class="mini" id="hearBtn" aria-label="Read aloud">Hear it</button>
+        <button class="mini" id="helpBtn" hidden>Hint</button>
+        <button class="mini" id="askBtn" hidden>Ask Hooty</button>
       </div>
     </div>
   </section>
