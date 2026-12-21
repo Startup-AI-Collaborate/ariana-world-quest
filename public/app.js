@@ -228,7 +228,7 @@ function nextBtn(label, fn) {
 }
 function endSession() { if (S && S.timer) clearInterval(S.timer); S = null; }
 $("#homeBtn").onclick = () => {
-  if (S && S.phase >= 0 && S.phase < 4 && !confirm("Leave this quest? Your progress in this quest won’t be saved.")) return;
+  if (S && S.phase >= 0 && S.phase < 4 && !confirm("Leave this lesson for now? You can carry on later from the step you are on.")) return;
   top();
 };
 
@@ -271,13 +271,42 @@ function top() {
 }
 async function enter(sb) {
   setSubject(sb);
-  try { await refresh(); } catch (e) { if (e.auth) { gate(); return; } offline(); return; }
+  try { await flushPending(); await refresh(); } catch (e) { if (e.auth) { gate(); return; } offline(); return; }
   home();
 }
+
+/* ---------- carry on where she left off ----------
+   At the start of every step of a lesson the session is saved on this device. If the app closes, the iPad reloads it,
+   or she taps Home, the lesson can carry on from the start of that step instead of starting again. */
+const RESUME_DAYS = 3;
+const resumeKey = sb => "wq_resume_" + sb;
+function saveResume() {
+  if (!S || S.phase < 0 || S.phase > 3) return;
+  const snap = Object.assign({}, S, { timer: null });
+  lsSet(resumeKey(S.subject), JSON.stringify({ at: Date.now(), phase: S.phase, S: snap }));
+}
+function getResume(sb) {
+  try {
+    const r = JSON.parse(lsGet(resumeKey(sb)) || "null");
+    if (!r || !r.S || !r.S.q || Date.now() - r.at > RESUME_DAYS * 864e5) return null;
+    return r;
+  } catch (e) { return null; }
+}
+function clearResume(sb) { try { localStorage.removeItem(resumeKey(sb)); } catch (e) { /* ignore */ } }
+const STEP = ["the warm-up", "learning", "the games", "make it yours"];
+function resumeQuest(r) {
+  endSession();
+  S = r.S; S.timer = null; S.t0 = Date.now() - (S.elapsed || 0) * 1000;
+  S.timer = setInterval(tick, 1000);
+  setStars(S.stars); $("#clock").textContent = fmt(S.elapsed || 0);
+  go(r.phase);
+}
+const lessonName = q => (q.practice ? "Practice time" : "Lesson " + q.id + ": " + q.title);
 
 function home() {
   endSession(); chrome(false); renderTrack(); window.scrollTo(0, 0);
   const st = APP.state, n = st.next, mt = META[SUBJECT];
+  const rs = getResume(SUBJECT);
   const due = (st.dueWords || []).length;
   const unit = SUBJECT === "maths" ? "skill" : "word";
   let greet;
@@ -286,23 +315,26 @@ function home() {
   say(greet, []);
 
   let main;
+  const carry = rs ? '<div class="card center"><div class="small">Carry on where you stopped</div><h3>' + esc(rs.S.q.emoji || "📍") + " " + esc(lessonName(rs.S.q)) + '</h3><p class="tiny">You got up to ' + STEP[rs.phase] + ". Your stars so far are kept.</p>" +
+    '<div class="row"><button class="btn wide" id="carry">Carry on</button><button class="mini" id="fresh">Start it again instead</button></div></div>' : "";
   if (n) {
-    main = '<div class="card center"><div class="small">' + esc(mt.name) + ' · Quest ' + n.id + '</div><div class="scene" aria-hidden="true">' + esc(n.emoji) + '</div><h2>' + esc(n.title) + '</h2><p class="tiny">' +
+    main = '<div class="card center"><div class="small">' + esc(mt.name) + ' · Lesson ' + n.id + ' · Up next</div><div class="scene" aria-hidden="true">' + esc(n.emoji) + '</div><h2>' + esc(n.title) + '</h2><p class="tiny">' +
       (n.kind === "boss" ? "Boss Quest" : n.kind === "grammar" ? "Grammar quest" : mt.quest) + ' · about 15 minutes</p>' +
       (due ? '<div class="meanbox">🔁 ' + due + " " + unit + (due > 1 ? "s are" : " is") + ' ready for review in your warm-up</div>' : "") +
-      '<button class="btn wide" id="go">Start the quest</button></div>';
+      '<button class="btn wide' + (rs ? " alt" : "") + '" id="go">Start the lesson</button><p class="tiny" style="margin:10px 0 0"><button class="mini" id="pick">📋 Pick a different lesson</button></p></div>';
   } else {
-    main = '<div class="card center"><div class="scene" aria-hidden="true">🎉</div><h2>You finished every quest!</h2><p class="tiny">Ask Mum or Dad to add new ones. Meanwhile, replay your favourites from the map.</p><button class="btn wide" id="map2">Open the quest map</button></div>';
+    main = '<div class="card center"><div class="scene" aria-hidden="true">🎉</div><h2>You finished every lesson!</h2><p class="tiny">Ask Mum or Dad to add new ones. Meanwhile, replay your favourites from the lesson list.</p><button class="btn wide" id="map2">Open all lessons</button></div>';
   }
   const prac = st.practice && st.practice.available
     ? '<div class="card center"><div class="small">Optional · about 10 minutes</div><h3>🎯 Practice time</h3><p class="tiny">Some ' + (SUBJECT === "maths" ? "skills" : "words") + ' need another go: ' + esc(st.practice.labels.join(", ")) + '.</p><button class="btn alt wide" id="prac">Practise the tricky ones</button></div>' : "";
-  stage.innerHTML = main + prac +
+  stage.innerHTML = carry + main + prac +
     '<div class="card"><div class="stats"><div><b>⭐ ' + st.stars + '</b>stars</div><div><b>🔥 ' + st.streak.count + '</b>day streak</div><div><b>' + esc(st.rank.icon) + '</b>' + esc(st.rank.title) + '</div></div>' +
     (st.rank.next ? '<p class="tiny" style="margin:10px 0 0">' + st.rank.next.need + " more badge" + (st.rank.next.need > 1 ? "s" : "") + " to become a " + esc(st.rank.next.title) + "</p>" : "") + '</div>' +
-    '<div class="menu' + (SUBJECT === "maths" ? "" : " four") + '"><button id="mMap"><span>🗺️</span>Quest map</button><button id="mVault"><span>' + (SUBJECT === "maths" ? "🧮" : "📚") + '</span>' + (SUBJECT === "maths" ? "Skill vault" : "Word vault") + '</button>' + (SUBJECT === "maths" ? "" : '<button id="mDisc"><span>📖</span>Discovery book</button>') + '<button id="mBadges"><span>🏅</span>Badges</button></div>' +
+    '<div class="menu' + (SUBJECT === "maths" ? "" : " four") + '"><button id="mMap"><span>📋</span>All lessons</button><button id="mVault"><span>' + (SUBJECT === "maths" ? "🧮" : "📚") + '</span>' + (SUBJECT === "maths" ? "Skill vault" : "Word vault") + '</button>' + (SUBJECT === "maths" ? "" : '<button id="mDisc"><span>📖</span>Discovery book</button>') + '<button id="mBadges"><span>🏅</span>Badges</button></div>' +
     '<p class="tiny center"><button class="mini" id="toTop">← Switch subject</button></p>';
-  if (n) $("#go").onclick = () => startQuest(n.id, false);
+  if (n) { $("#go").onclick = () => startQuest(n.id, false); $("#pick").onclick = questMap; }
   else $("#map2").onclick = questMap;
+  if (rs) { $("#carry").onclick = () => resumeQuest(rs); $("#fresh").onclick = () => { clearResume(SUBJECT); if (rs.S.q.practice) startPractice(); else startQuest(rs.S.q.id, !!rs.S.replay); }; }
   if ($("#prac")) $("#prac").onclick = startPractice;
   $("#mMap").onclick = questMap; $("#mVault").onclick = vault; $("#mBadges").onclick = () => badgesScreen(home);
   if ($("#mDisc")) $("#mDisc").onclick = discoveryBook;
@@ -316,23 +348,45 @@ function subScreen(title, html, msg, back) {
   if (msg) say(msg, []);
 }
 
+// Every lesson, chapter by chapter. Nothing is locked: she can open any lesson, see what it teaches, and play it.
 function questMap() {
-  const st = APP.state;
+  const st = APP.state, maths = SUBJECT === "maths";
   let lastCh = 0;
+  const doneN = st.quests.filter(q => q.done).length;
   const rows = st.quests.map(q => {
     let head = "";
     if (q.chapter && q.chapter !== lastCh) { lastCh = q.chapter; const c = (st.chapters || [])[q.chapter - 1]; if (c) head = '<div class="chap"><b>' + esc(c.emoji) + " Chapter " + c.n + ": " + esc(c.title) + "</b><small>" + esc(c.blurb) + "</small></div>"; }
     const isNext = st.next && q.id === st.next.id;
-    const locked = !q.done && !isNext;
-    const cls = isNext ? "now" : q.done ? "done" : "lock";
-    const tag = isNext ? "Up next" : q.done ? "✓ Done. Tap to replay" : "Locked";
+    const cls = isNext ? "now" : q.done ? "done" : "";
+    const tag = isNext ? "Up next" : q.done ? "✓ Done" + (q.times > 1 ? " · played " + q.times + " times" : "") : "Not played yet";
     const kind = q.boss ? "👑 Boss Quest" : q.kind === "grammar" ? "Grammar" : q.kind === "maths" ? "Maths" : "Words";
-    return head + '<button class="node ' + cls + '" data-id="' + q.id + '" ' + (locked ? "disabled" : "") + '><span class="e">' + esc(q.emoji) + '</span><span>Quest ' + q.id + " · " + esc(q.title) + "<small>" + kind + " · " + tag + "</small></span></button>";
+    const disc = q.discover ? " · " + (CATS[q.discover.cat] || CATS.didyouknow).icon + " " + esc(q.discover.title) : "";
+    return head + '<button class="node ' + cls + '" data-id="' + q.id + '"><span class="e">' + esc(q.emoji) + '</span><span>Lesson ' + q.id + " · " + esc(q.title) + "<small>" + kind + " · " + tag + disc + "</small></span></button>";
   }).join("");
-  subScreen("Quest map", rows, "Here’s your adventure path. Tap a finished quest to play it again!");
-  [].forEach.call(stage.querySelectorAll(".node"), b => {
-    b.onclick = () => { const id = +b.dataset.id; startQuest(id, !(st.next && id === st.next.id)); };
-  });
+  subScreen("All lessons", '<p class="tiny">' + doneN + " of " + st.quests.length + " lessons done. Tap any lesson to see what’s inside. You can play them in any order.</p>" + rows,
+    maths ? "Here are all your money lessons. Pick any one you like!" : "Here are all your lessons. Pick any one you like!");
+  [].forEach.call(stage.querySelectorAll(".node"), b => { b.onclick = () => lessonInfo(+b.dataset.id); });
+  const nx = st.next && stage.querySelector('.node[data-id="' + st.next.id + '"]');
+  if (nx && nx.scrollIntoView) nx.scrollIntoView({ block: "center" });
+}
+function lessonInfo(id) {
+  const st = APP.state, q = st.quests.filter(x => x.id === id)[0]; if (!q) return;
+  const maths = SUBJECT === "maths", c = (st.chapters || [])[q.chapter - 1];
+  const isNext = st.next && q.id === st.next.id;
+  const learnHead = q.boss ? "This Boss Quest mixes up these lessons" : maths ? "Skills you’ll learn" : q.kind === "grammar" ? "Rules you’ll learn" : "Words you’ll learn";
+  const learn = q.learn.map(x => typeof x === "string"
+    ? "<li>" + esc(x) + "</li>"
+    : "<li><b>" + esc(x.t) + "</b>" + (x.d ? '<br><span class="tiny">' + esc(x.d) + "</span>" : "") + "</li>").join("");
+  const d = q.discover, dc = d && (CATS[d.cat] || CATS.didyouknow);
+  const status = q.done ? "✓ You’ve done this one" + (q.times > 1 ? " " + q.times + " times" : "") + (q.best ? " · best " + q.best + " ⭐" : "") : isNext ? "Up next on your path" : "Not played yet";
+  const body = '<div class="card"><div class="small">' + (c ? esc(c.emoji) + " Chapter " + c.n + ": " + esc(c.title) + " · " : "") + "Lesson " + q.id + '</div><div class="scene" aria-hidden="true">' + esc(q.emoji) + '</div>' +
+    '<h3 class="center">' + esc(q.title) + '</h3><p class="tiny center">' + esc(status) + " · about 15 minutes</p>" + (q.intro ? "<p>" + esc(q.intro) + "</p>" : "") + "</div>" +
+    (learn ? '<div class="card"><h3>' + learnHead + '</h3><ul class="learn">' + learn + "</ul></div>" : "") +
+    (d ? '<div class="card"><h3>' + dc.icon + " " + esc(dc.name) + ' discovery</h3><p><b>' + esc(d.emoji) + " " + esc(d.title) + "</b>" + (d.place ? '<br><span class="tiny">📍 ' + esc(d.place) + "</span>" : "") + "</p></div>" : "") +
+    (q.games.length ? '<div class="card"><h3>Games inside</h3><div class="shelf">' + q.games.map(g => "<span>" + esc(g) + "</span>").join("") + "</div></div>" : "") +
+    '<div class="actions"><button class="btn" id="startL">' + (q.done ? "Play it again" : "Start this lesson") + "</button></div>";
+  subScreen("Lesson " + q.id, body, q.done ? "Want another go? Replays bring your words back stronger." : "Ooh, this one looks fun. Ready when you are!", questMap);
+  $("#startL").onclick = () => startQuest(q.id, q.done);
 }
 
 function vault() {
@@ -352,10 +406,11 @@ function vault() {
 
 function discoveryBook() {
   const st = APP.state, tot = st.discoveryTotals, found = st.discoveries;
-  const totalAll = tot.history + tot.geography + tot.didyouknow;
+  const totalAll = Object.keys(CATS).reduce((n, k) => n + (tot[k] || 0), 0);
   const body = '<p class="tiny">' + found.length + " of " + totalAll + " discoveries found. Finish a quest to unlock its discovery.</p>" +
     Object.keys(CATS).map(k => {
-      const mine = found.filter(d => d.cat === k), left = tot[k] - mine.length;
+      const mine = found.filter(d => d.cat === k), left = (tot[k] || 0) - mine.length;
+      if (!tot[k]) return "";
       return '<h3>' + CATS[k].icon + " " + CATS[k].name + " (" + mine.length + " of " + tot[k] + ")</h3>" +
         mine.map(d => '<button class="node done" data-q="' + d.quest + '"><span class="e">' + esc(d.emoji) + '</span><span>' + esc(d.title) + "<small>" + esc(d.place) + "</small></span></button>").join("") +
         (left > 0 ? '<div class="node lock" aria-hidden="true"><span class="e">❓</span><span>' + left + " mystery discover" + (left > 1 ? "ies" : "y") + "<small>Keep playing to find them</small></span></div>" : "");
@@ -404,7 +459,7 @@ function launch(q, replay) {
   go(0);
 }
 function go(n) {
-  S.phase = n; chrome(true); renderTrack(); stage.innerHTML = ""; window.scrollTo(0, 0);
+  S.phase = n; saveResume(); chrome(true); renderTrack(); stage.innerHTML = ""; window.scrollTo(0, 0);
   [warm, meet, play, create, report][n]();
 }
 function wr(w, ok) { const r = S.wordRes[w] = S.wordRes[w] || { right: 0, wrong: 0 }; if (ok) r.right++; else r.wrong++; }
@@ -510,7 +565,8 @@ function meetGrammar() {
 const CATS = {
   history:    { icon: "📜", name: "History" },
   geography:  { icon: "🌍", name: "Geography" },
-  didyouknow: { icon: "💡", name: "Did you know?" }
+  didyouknow: { icon: "💡", name: "Did you know?" },
+  maths:      { icon: "🔢", name: "Maths magic" }
 };
 function afterMeet() { if (S.q.discover) discovery(); else go(2); }
 // highlight the quest's words inside a reading, so she meets them again in real sentences
@@ -966,6 +1022,7 @@ async function report() {
   let res = null, synced = true;
   try { res = await api("/api/session", { method: "POST", body: JSON.stringify(payload) }); }
   catch (e) { if (e.auth) { gate(); return; } synced = false; const p = pend(); p.push(payload); setPend(p); }
+  clearResume(S.subject);                                  // saved (or queued to send later), so nothing to carry on
   try { await refresh(); } catch (e) { /* keep old state */ }
   const st = APP.state, cat = st.badgeCatalog;
   const maths = S.subject === "maths";
@@ -997,7 +1054,7 @@ async function report() {
     '<div class="card"><p>' + esc(st.rank.icon) + " <b>" + esc(st.rank.title) + "</b>" + (st.rank.next ? " · " + st.rank.next.need + " more badge" + (st.rank.next.need > 1 ? "s" : "") + " to become a " + esc(st.rank.next.title) : "") + "</p></div>" +
     '<div class="card"><h3>How was it, ' + esc(st.name) + '?</h3>' +
     RATE.map(r => '<div class="rate"><span>' + esc(r[1]) + '</span><div data-k="' + r[0] + '">' + EM.map(e => '<button data-e="' + e[0] + '" aria-label="' + e[1] + '">' + e[0] + "</button>").join("") + "</div></div>").join("") + "</div>" +
-    '<div class="actions"><button class="btn alt" id="bk">Menu</button>' + (st.next && !S.replay ? '<button class="btn" id="nq">Next quest</button>' : "") + "</div>";
+    '<div class="actions"><button class="btn alt" id="bk">Menu</button>' + (st.next && st.next.id !== S.q.id ? '<button class="btn" id="nq">Next lesson</button>' : "") + "</div>";
 
   const hs = $("#hs"); if (hs) hs.onclick = () => speak(S.created[S.created.length - 1].text);
   [].forEach.call(stage.querySelectorAll(".rate div"), d => {

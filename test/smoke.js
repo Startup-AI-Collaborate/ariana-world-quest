@@ -97,6 +97,7 @@ const srv = app.listen(0, async () => {
     r = await call("/api/state?today=2026-11-17&subject=maths");
     ok(r.body.dueWords.some(w => w.w === "mulq"), "shaky maths skill is due next day");
 
+
     // ---- discoveries (History, Geography, Did you know) ----
     r = await call("/api/state?today=2026-11-16&subject=english");
     ok(r.body.discoveries.length >= 3 && r.body.discoveries.every(d => d.title && d.text.length >= 3 && d.fact), "english state lists the discoveries she has unlocked, with their text");
@@ -198,6 +199,24 @@ const srv = app.listen(0, async () => {
     ok(r.status === 200 && r.body.reply === null, "coach falls back cleanly with no API key");
     r = await call("/api/parent/generate", { method: "POST", body: JSON.stringify({ kind: "words" }) }, { "x-parent": "pp" });
     ok(r.status === 503, "generator explains it needs an API key");
+
+    // ---- lesson list: every lesson is open, shows what it teaches, and finishing one out of order still counts ----
+    r = await call("/api/state?today=2026-11-30&subject=maths");
+    ok(r.body.quests.every(q => q.intro && q.learn.length && q.games.length), "every maths lesson lists what she will learn and the games");
+    const t1 = r.body.quests[0].times;
+    ok(r.body.quests[0].done && t1 >= 1 && r.body.quests[0].best >= 12 && !r.body.quests[9].done, "lesson list shows done, times played and best stars");
+    r = await call("/api/session", { method: "POST", body: JSON.stringify({ sid: "m10", subject: "maths", quest: 10, today: "2026-11-30", replay: true, seconds: 600, stars: 8, wrong: 0, hints: 0 }) });
+    ok(r.status === 200 && r.body.newBadges.includes("mquest:10"), "a lesson picked from the list can be played even if it is not next");
+    r = await call("/api/state?today=2026-11-30&subject=maths");
+    ok(r.body.quests.find(q => q.id === 10).done && r.body.next.id === 11, "a first finish counts even if the device called it a replay, and the next lesson follows it");
+    await call("/api/session", { method: "POST", body: JSON.stringify({ sid: "m1b", subject: "maths", quest: 1, today: "2026-11-30", seconds: 600, stars: 3, wrong: 0, hints: 0 }) });
+    r = await call("/api/state?today=2026-11-30&subject=maths");
+    ok(r.body.next.id === 11 && r.body.quests[0].times === t1 + 1, "replaying an old lesson does not move the next lesson back");
+    r = await call("/api/state?today=2026-11-30&subject=english");
+    const l1 = r.body.quests.find(q => q.id === 1), l6 = r.body.quests.find(q => q.id === 6), l7 = r.body.quests.find(q => q.id === 7);
+    ok(l1.learn.some(x => x.t === "bustling" && x.d) && l1.discover.cat === "history" && l7.learn.length >= 2 && l7.games.includes("Spot the mistake"), "english lessons list their words or rules and their discovery");
+    ok(l6.boss && l6.learn.length === 5 && l6.discover && l6.discover.cat === "maths", "Boss Quests list the chapter's lessons and carry a Maths magic discovery");
+    ok(r.body.discoveryTotals.maths === 5, "five Maths magic discoveries");
 
     // wrong family codes on one device must not lock out another, and a right code clears the count
     for (let i = 0; i < 12; i++) await call("/api/state", {}, { "x-access": "bad", "x-forwarded-for": "10.0.0.1" });
