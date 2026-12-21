@@ -95,6 +95,7 @@ async function load() {
       : '<p class="tiny">Add ANTHROPIC_API_KEY on the server to create new quests with Claude.</p>') + "</div>" +
 
     '<div class="card"><h3>Settings</h3><p class="tiny">Live Hooty: ' + (d.ai.enabled ? "on (" + esc(d.ai.coachModel) + ", up to " + d.ai.coachLimit + " questions a day)" : "off") + '<br>Data folder: ' + esc(d.dataDir) + '</p>' +
+    '<p class="small" style="margin:10px 0 0">Keep a copy of all her progress (download it now and then and save it somewhere safe):</p><div class="actions" style="margin:8px 0 14px"><button class="btn alt" id="bkGo">⬇️ Download a backup</button></div>' +
     '<label class="small" for="rs">Reset all progress (stars, words, badges). Type RESET:</label><input class="field" id="rs" placeholder="RESET"><div class="actions" style="margin-top:12px"><button class="btn alt" id="rsGo">Reset progress</button></div></div>';
   const parts = html.split(/<!--T:(\w+)-->/); const panes = {};
   for (let i = 1; i < parts.length; i += 2) panes[parts[i]] = parts[i + 1];
@@ -124,6 +125,18 @@ async function load() {
       const r = await change("/api/parent/generate", { method: "POST", body: JSON.stringify({ kind: $("#gk").value, theme: $("#gt").value, focus: $("#gf").value, discover: $("#gd").value }) });
       toast("Added: " + r.quest.title); load();
     } catch (e) { $("#genMsg").textContent = e.message; gen.disabled = false; }
+  };
+  $("#bkGo").onclick = async () => {
+    try {
+      const headers = {}; const access = lsGet("wq_access"); if (access) headers["x-access"] = access;
+      const r = await fetch("/api/parent/backup", { headers });
+      if (!r.ok) throw new Error("Error " + r.status);
+      const name = ((r.headers.get("content-disposition") || "").match(/filename="?([^";]+)"?/) || [])[1] || "ariana-quests-backup.json";
+      const url = URL.createObjectURL(await r.blob()), a = document.createElement("a");
+      a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast("Backup downloaded");
+    } catch (e) { toast("Could not download the backup: " + e.message); }
   };
   $("#rsGo").onclick = async () => {
     try { await change("/api/parent/reset", { method: "POST", body: JSON.stringify({ confirm: $("#rs").value }) }); toast("Progress reset"); load(); } catch (e) { toast(e.message); }

@@ -53,6 +53,6 @@ Opens with no login, for Ariana or a parent. Tabs: **Next up** (the next lessons
 - **Money Maths:** append to `content/maths.js` using the existing skills, or add a new skill (teaching card in `content/maths.js` plus a generator with the same id in `public/maths.js`). `npm test` validates every quest.
 
 ## Notes
-- One child profile; progress lives in `DATA_DIR/state.json`. Back it up by downloading that file.
+- One child profile; progress lives in `DATA_DIR/state.json` (with `state.prev.json`, the copy from before the last save). Back it up with **Manage → Download a backup** on the progress page. To restore, put the backup file on the volume as `state.json` and restart. If `state.json` is ever damaged, the app keeps it aside as `state.damaged-….json` and carries on from `state.prev.json`.
 - Voice uses the browser’s built-in speech, so quality depends on the device.
 - Hooty and Penny only help with their own subject, give hints instead of answers, and are capped per day. Their replies are visible in the parent area.
