@@ -120,16 +120,16 @@ function shake(el) { if (!el) return; el.classList.remove("shake"); void el.offs
 let tt;
 function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("on"), 2800); }
 function burst() {
-  const em = ["⭐", "🎉", "✨", "🌟", "🦉"];
-  for (let i = 0; i < 14; i++) {
-    const s = document.createElement("span"); s.className = "fx"; s.textContent = em[i % em.length];
+  const col = ["#FFD23F", "#1E2A8A", "#0B6E4F", "#111111", "#FFD23F"];
+  for (let i = 0; i < 16; i++) {
+    const s = document.createElement("span"); s.className = "fx"; s.style.background = col[i % col.length];
     s.style.setProperty("--dx", (Math.random() * 320 - 160) + "px");
     s.style.setProperty("--dy", (-Math.random() * 260 - 40) + "px");
     s.style.setProperty("--r", (Math.random() * 360 - 180) + "deg");
     document.body.appendChild(s); setTimeout(() => s.remove(), 1200);
   }
 }
-function setStars(n) { $("#stars").textContent = "⭐ " + n; }
+function setStars(n) { $("#stars").textContent = "★ " + n; }
 function addStars(n) { S.stars += n; setStars(S.stars); }
 function badge(id) {
   if (!S || S.badges.includes(id)) return;
@@ -139,6 +139,24 @@ function badge(id) {
     toast(b.icon + " New badge: " + b.name); fanfare();
   }
 }
+
+/* ---------- Poster look: line icons and the coach stickers ---------- */
+const ICONS = {
+  sound: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
+  mute: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9.5l5 5M22 9.5l-5 5"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h1.5M3 12h1.5M3 18h1.5"/>',
+  vault: '<path d="M4 4h16v16H4z"/><circle cx="12" cy="12" r="3.5"/><path d="M12 4v4.5M12 15.5V20"/>',
+  book: '<path d="M3 5h7a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H3zM21 5h-7a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h7z"/>',
+  badge: '<circle cx="12" cy="9" r="6"/><path d="M8.5 14L7 22l5-3 5 3-1.5-8"/>',
+  arrow: '<path d="M4 12h15M13 6l6 6-6 6"/>',
+  back: '<path d="M20 12H5M11 6l-6 6 6 6"/>'
+};
+const icon = n => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[n] + "</svg>";
+const STICKER = {
+  english: '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M18 34l8-20 14 14h20l14-14 8 20v32a32 32 0 0 1-64 0z" fill="#FFD23F"/><circle cx="38" cy="48" r="11" fill="#FFFFFF"/><circle cx="62" cy="48" r="11" fill="#FFFFFF"/><circle cx="40" cy="49" r="5" fill="#111111"/><circle cx="60" cy="49" r="5" fill="#111111"/><path d="M45 62h10l-5 8z" fill="#111111"/></svg>',
+  maths: '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M22 42l-4-24 20 13zM78 42l4-24-20 13z" fill="#FFD23F"/><ellipse cx="50" cy="60" rx="38" ry="31" fill="#FFD23F"/><rect x="40" y="32" width="20" height="5" fill="#111111"/><circle cx="37" cy="51" r="8" fill="#FFFFFF"/><circle cx="63" cy="51" r="8" fill="#FFFFFF"/><circle cx="38" cy="52" r="4" fill="#111111"/><circle cx="62" cy="52" r="4" fill="#111111"/><ellipse cx="50" cy="71" rx="14" ry="9.5" fill="#111111"/><ellipse cx="45" cy="71" rx="2.6" ry="3.6" fill="#FFD23F"/><ellipse cx="55" cy="71" rx="2.6" ry="3.6" fill="#FFD23F"/></svg>'
+};
+const two = n => (n < 10 ? "0" : "") + n;
 
 /* ---------- Hooty the coach ---------- */
 let hintList = [], hintI = 0;
@@ -154,7 +172,9 @@ $("#helpBtn").onclick = () => {
   hintI++; if (S) S.hints++;
 };
 $("#hearBtn").onclick = () => speak($("#bubbleText").textContent);
-$("#snd").onclick = function () { sound = !sound; this.textContent = sound ? "🔊" : "🔇"; };
+const sndIcon = () => { $("#snd").innerHTML = icon(sound ? "sound" : "mute"); };
+$("#snd").onclick = function () { sound = !sound; sndIcon(); };
+sndIcon();
 
 const ASK_CHIPS = {
   english: ["What does it mean?", "Use it in a sentence", "Give me a hint", "How do I say it?"],
@@ -182,9 +202,9 @@ async function sendAsk() {
   say(META[SUBJECT].coach + " is thinking…");
   try {
     const r = await api("/api/coach", { method: "POST", body: JSON.stringify({ question: q, today: today(), subject: SUBJECT, context: coachCtx() }) });
-    say(r.reply || "My thinking cap slipped off! Try the 💡 Help me button.");
+    say(r.reply || "My thinking cap slipped off! Try the Hint button.");
   } catch (e) {
-    say(e.status === 429 ? e.message : "My thinking cap slipped off! Try the 💡 Help me button.");
+    say(e.status === 429 ? e.message : "My thinking cap slipped off! Try the Hint button.");
   }
 }
 $("#askBtn").onclick = openAsk;
@@ -209,7 +229,7 @@ function chrome(inQuest) {
   $("#questChrome").hidden = !inQuest;
   $("#clock").hidden = !inQuest;
   $("#askBtn").hidden = !(APP.state && APP.state.coach && APP.state.coach.enabled) || !S;
-  $("#askBtn").textContent = "💬 Ask " + META[SUBJECT].coach;
+  $("#askBtn").textContent = "Ask " + META[SUBJECT].coach;
   $("#stars").hidden = !inQuest && !document.documentElement.dataset.subject;
   if (!inQuest && APP.state && document.documentElement.dataset.subject) setStars(APP.state.stars);
   if (!inQuest) { $("#timebar").style.width = "0"; }
@@ -257,14 +277,14 @@ function top() {
   say("Hi " + st.name + "! What shall we play today?", []);
   const sub = sb => {
     const o = ov[sb];
-    const line1 = o.next ? "Next: " + o.next.emoji + " " + o.next.title : "All quests done!";
-    const line2 = o.due ? " · 🔁 " + o.due + (sb === "maths" ? " skill" : " word") + (o.due > 1 ? "s" : "") + " to review" : "";
+    const line1 = o.next ? "Next: " + o.next.title : "All quests done!";
+    const line2 = o.due ? " · " + o.due + (sb === "maths" ? " skill" : " word") + (o.due > 1 ? "s" : "") + " to review" : "";
     return esc(line1) + "<br>" + o.done + " of " + o.total + " quests done" + esc(line2) +
-      "<br>⭐ " + o.stars + " · 🔥 " + o.streak.count + "-day streak · " + esc(o.rank.icon + " " + o.rank.title);
+      "<br>★ " + o.stars + " · " + o.streak.count + "-day streak · " + esc(o.rank.title);
   };
   stage.innerHTML =
-    '<div class="subjgrid"><button class="subj eng" id="sEng"><span class="big" aria-hidden="true">📚</span><span><b>Love English</b><small>' + sub("english") + '</small></span></button>' +
-    '<button class="subj mth" id="sMath"><span class="big" aria-hidden="true">💰</span><span><b>Money Maths</b><small>' + sub("maths") + '</small></span></button></div>' +
+    '<div class="subjgrid"><button class="subj eng" id="sEng"><span class="big" aria-hidden="true">' + STICKER.english + '</span><span><b>Love English</b><small>' + sub("english") + '</small></span></button>' +
+    '<button class="subj mth" id="sMath"><span class="big" aria-hidden="true">' + STICKER.maths + '</span><span><b>Money Maths</b><small>' + sub("maths") + '</small></span></button></div>' +
     '<p class="tiny center"><a href="/parent">Progress &amp; coming up</a></p>';
   $("#sEng").onclick = () => enter("english");
   $("#sMath").onclick = () => enter("maths");
@@ -318,20 +338,20 @@ function home() {
   const carry = rs ? '<div class="card center"><div class="small">Carry on where you stopped</div><h3>' + esc(rs.S.q.emoji || "📍") + " " + esc(lessonName(rs.S.q)) + '</h3><p class="tiny">You got up to ' + STEP[rs.phase] + ". Your stars so far are kept.</p>" +
     '<div class="row"><button class="btn wide" id="carry">Carry on</button><button class="mini" id="fresh">Start it again instead</button></div></div>' : "";
   if (n) {
-    main = '<div class="card center"><div class="small">' + esc(mt.name) + ' · Lesson ' + n.id + ' · Up next</div><div class="scene" aria-hidden="true">' + esc(n.emoji) + '</div><h2>' + esc(n.title) + '</h2><p class="tiny">' +
+    main = '<div class="card next"><span class="stick" aria-hidden="true">' + STICKER[SUBJECT] + '</span><div class="num"><b>' + two(n.id) + '</b><span>Lesson<br>of ' + st.quests.length + '</span></div><h2>' + esc(n.title) + '</h2><p class="tiny">' +
       (n.kind === "boss" ? "Boss Quest" : n.kind === "grammar" ? "Grammar quest" : mt.quest) + ' · about 15 minutes</p>' +
-      (due ? '<div class="meanbox">🔁 ' + due + " " + unit + (due > 1 ? "s are" : " is") + ' ready for review in your warm-up</div>' : "") +
-      '<button class="btn wide' + (rs ? " alt" : "") + '" id="go">Start the lesson</button><p class="tiny" style="margin:10px 0 0"><button class="mini" id="pick">📋 Pick a different lesson</button></p></div>';
+      (due ? '<div class="meanbox">' + due + " " + unit + (due > 1 ? "s are" : " is") + ' ready for review in your warm-up</div>' : "") +
+      '<button class="btn wide' + (rs ? " alt" : "") + '" id="go">Start the lesson ' + icon("arrow") + '</button><p class="tiny" style="margin:10px 0 0"><button class="mini" id="pick">Pick a different lesson</button></p></div>';
   } else {
-    main = '<div class="card center"><div class="scene" aria-hidden="true">🎉</div><h2>You finished every lesson!</h2><p class="tiny">Ask Mum or Dad to add new ones. Meanwhile, replay your favourites from the lesson list.</p><button class="btn wide" id="map2">Open all lessons</button></div>';
+    main = '<div class="card center"><h2>You finished every lesson!</h2><p class="tiny">Ask Mum or Dad to add new ones. Meanwhile, replay your favourites from the lesson list.</p><button class="btn wide" id="map2">Open all lessons</button></div>';
   }
   const prac = st.practice && st.practice.available
-    ? '<div class="card center"><div class="small">Optional · about 10 minutes</div><h3>🎯 Practice time</h3><p class="tiny">Some ' + (SUBJECT === "maths" ? "skills" : "words") + ' need another go: ' + esc(st.practice.labels.join(", ")) + '.</p><button class="btn alt wide" id="prac">Practise the tricky ones</button></div>' : "";
+    ? '<div class="card center"><div class="small">Optional · about 10 minutes</div><h3>Practice time</h3><p class="tiny">Some ' + (SUBJECT === "maths" ? "skills" : "words") + ' need another go: ' + esc(st.practice.labels.join(", ")) + '.</p><button class="btn alt wide" id="prac">Practise the tricky ones</button></div>' : "";
   stage.innerHTML = carry + main + prac +
-    '<div class="card"><div class="stats"><div><b>⭐ ' + st.stars + '</b>stars</div><div><b>🔥 ' + st.streak.count + '</b>day streak</div><div><b>' + esc(st.rank.icon) + '</b>' + esc(st.rank.title) + '</div></div>' +
-    (st.rank.next ? '<p class="tiny" style="margin:10px 0 0">' + st.rank.next.need + " more badge" + (st.rank.next.need > 1 ? "s" : "") + " to become a " + esc(st.rank.next.title) + "</p>" : "") + '</div>' +
-    '<div class="menu' + (SUBJECT === "maths" ? "" : " four") + '"><button id="mMap"><span>📋</span>All lessons</button><button id="mVault"><span>' + (SUBJECT === "maths" ? "🧮" : "📚") + '</span>' + (SUBJECT === "maths" ? "Skill vault" : "Word vault") + '</button>' + (SUBJECT === "maths" ? "" : '<button id="mDisc"><span>📖</span>Discovery book</button>') + '<button id="mBadges"><span>🏅</span>Badges</button></div>' +
-    '<p class="tiny center"><button class="mini" id="toTop">← Switch subject</button></p>';
+    '<div class="card"><div class="stats"><div><b>' + st.stars + '</b>stars</div><div><b>' + st.streak.count + '</b>day streak</div><div><b>' + st.badges.length + '</b>badges</div></div>' +
+    '<p class="tiny" style="margin:12px 0 0"><b>' + esc(st.rank.title) + '</b>' + (st.rank.next ? " · " + st.rank.next.need + " more badge" + (st.rank.next.need > 1 ? "s" : "") + " to become a " + esc(st.rank.next.title) : "") + "</p>" + '</div>' +
+    '<div class="menu' + (SUBJECT === "maths" ? "" : " four") + '"><button id="mMap"><span>' + icon("list") + '</span>All lessons</button><button id="mVault"><span>' + icon("vault") + '</span>' + (SUBJECT === "maths" ? "Skill vault" : "Word vault") + '</button>' + (SUBJECT === "maths" ? "" : '<button id="mDisc"><span>' + icon("book") + '</span>Discovery book</button>') + '<button id="mBadges"><span>' + icon("badge") + '</span>Badges</button></div>' +
+    '<p class="tiny center"><button class="mini" id="toTop">Switch subject</button></p>';
   if (n) { $("#go").onclick = () => startQuest(n.id, false); $("#pick").onclick = questMap; }
   else $("#map2").onclick = questMap;
   if (rs) { $("#carry").onclick = () => resumeQuest(rs); $("#fresh").onclick = () => { clearResume(SUBJECT); if (rs.S.q.practice) startPractice(); else startQuest(rs.S.q.id, !!rs.S.replay); }; }
@@ -355,13 +375,13 @@ function questMap() {
   const doneN = st.quests.filter(q => q.done).length;
   const rows = st.quests.map(q => {
     let head = "";
-    if (q.chapter && q.chapter !== lastCh) { lastCh = q.chapter; const c = (st.chapters || [])[q.chapter - 1]; if (c) head = '<div class="chap"><b>' + esc(c.emoji) + " Chapter " + c.n + ": " + esc(c.title) + "</b><small>" + esc(c.blurb) + "</small></div>"; }
+    if (q.chapter && q.chapter !== lastCh) { lastCh = q.chapter; const c = (st.chapters || [])[q.chapter - 1]; if (c) head = '<div class="chap"><b>Chapter ' + c.n + ": " + esc(c.title) + "</b><small>" + esc(c.blurb) + "</small></div>"; }
     const isNext = st.next && q.id === st.next.id;
     const cls = isNext ? "now" : q.done ? "done" : "";
     const tag = isNext ? "Up next" : q.done ? "✓ Done" + (q.times > 1 ? " · played " + q.times + " times" : "") : "Not played yet";
-    const kind = q.boss ? "👑 Boss Quest" : q.kind === "grammar" ? "Grammar" : q.kind === "maths" ? "Maths" : "Words";
+    const kind = q.boss ? "Boss Quest" : q.kind === "grammar" ? "Grammar" : q.kind === "maths" ? "Maths" : "Words";
     const disc = q.discover ? " · " + (CATS[q.discover.cat] || CATS.didyouknow).icon + " " + esc(q.discover.title) : "";
-    return head + '<button class="node ' + cls + '" data-id="' + q.id + '"><span class="e">' + esc(q.emoji) + '</span><span>Lesson ' + q.id + " · " + esc(q.title) + "<small>" + kind + " · " + tag + disc + "</small></span></button>";
+    return head + '<button class="node ' + cls + '" data-id="' + q.id + '"><span class="e" aria-hidden="true">' + two(q.id) + '</span><span>Lesson ' + q.id + " · " + esc(q.title) + "<small>" + kind + " · " + tag + disc + "</small></span></button>";
   }).join("");
   subScreen("All lessons", '<p class="tiny">' + doneN + " of " + st.quests.length + " lessons done. Tap any lesson to see what’s inside. You can play them in any order.</p>" + rows,
     maths ? "Here are all your money lessons. Pick any one you like!" : "Here are all your lessons. Pick any one you like!");
@@ -423,7 +443,7 @@ function readDiscovery(qid) {
   const c = CATS[d.cat], r = readingHTML(d, []);
   endSession(); chrome(false); window.scrollTo(0, 0);
   stage.innerHTML = '<button class="btn alt back" id="back">Back</button><div class="card"><div class="small">' + c.icon + " " + esc(c.name) + '</div><div class="scene" aria-hidden="true">' + esc(d.emoji) + '</div><h3 class="center">' + esc(d.title) + "</h3>" +
-    (d.place ? '<p class="tiny center">📍 ' + esc(d.place) + "</p>" : "") + r.html + '<div class="meanbox">✨ ' + esc(d.fact) + '</div><div class="row"><button class="btn alt" id="dh">🔊 Hear it</button></div></div>';
+    (d.place ? '<p class="tiny center">📍 ' + esc(d.place) + "</p>" : "") + r.html + '<div class="meanbox">✨ ' + esc(d.fact) + '</div><div class="row"><button class="btn alt" id="dh">Hear it</button></div></div>';
   say("Here’s that discovery again!", []);
   $("#back").onclick = discoveryBook;
   $("#dh").onclick = () => speak(d.text.join(" ") + " " + d.fact);
@@ -518,7 +538,7 @@ function meetMaths() {
   function show() {
     const u = U[i];
     stage.innerHTML = '<div class="card center"><div class="small">' + esc(S.q.title) + " · skill " + (i + 1) + " of " + U.length + '</div><div class="scene" aria-hidden="true">' + esc(u.emoji) +
-      '</div><div class="rulet">' + esc(u.title) + '</div><p class="story">' + esc(u.text) + '</p><div class="meanbox">Example: ' + esc(u.ex) + '</div><div class="row"><button class="btn alt" id="hx">🔊 Hear it</button></div></div><div class="actions"><button class="btn" id="nx">' + (i < U.length - 1 ? "Next skill" : "Let’s play!") + "</button></div>";
+      '</div><div class="rulet">' + esc(u.title) + '</div><p class="story">' + esc(u.text) + '</p><div class="meanbox">Example: ' + esc(u.ex) + '</div><div class="row"><button class="btn alt" id="hx">Hear it</button></div></div><div class="actions"><button class="btn" id="nx">' + (i < U.length - 1 ? "Next skill" : "Let’s play!") + "</button></div>";
     S.now = "Learning: " + u.title;
     say(i === 0 ? S.q.intro : "Here’s the next skill.", []);
     $("#hx").onclick = () => speak(spoken(u.text + " For example: " + u.ex));
@@ -535,7 +555,7 @@ function meetWords() {
     const line = esc(x.line).replace(x.w, '<button class="hl" id="hl">' + esc(x.w) + "</button>");
     stage.innerHTML = '<div class="card center"><div class="small">' + esc(S.q.title) + " · word " + (i + 1) + " of " + W.length + '</div><div class="scene" aria-hidden="true">' + esc(x.emoji) +
       '</div><p class="story">' + line + '</p><div class="meanbox" id="mean">👆 Tap the glowing word to find out what it means.</div><div class="small">Say it like</div><div class="resp">' + esc(x.say) + '</div><p class="tiny">' + esc(x.tip) +
-      '</p><div class="row"><button class="btn alt" id="hw">🔊 Hear the word</button><button class="btn alt" id="hs">🔊 Hear the line</button></div></div><div class="actions"><button class="btn" id="nx">' + (i < W.length - 1 ? "Next word" : "Let’s play!") + "</button></div>";
+      '</p><div class="row"><button class="btn alt" id="hw">Hear the word</button><button class="btn alt" id="hs">Hear the line</button></div></div><div class="actions"><button class="btn" id="nx">' + (i < W.length - 1 ? "Next word" : "Let’s play!") + "</button></div>";
     S.now = "Looking at the word " + x.w;
     say(i === 0 ? S.q.intro : "Next word! Tap the glowing one.", []);
     $("#hl").onclick = () => { $("#mean").innerHTML = "<b>" + esc(x.w) + "</b> means <b>" + esc(x.mean) + "</b>."; speak(x.w, 0.65, true); };
@@ -552,7 +572,7 @@ function meetGrammar() {
   function show() {
     const r = R[i];
     stage.innerHTML = '<div class="card center"><div class="small">' + esc(S.q.title) + " · rule " + (i + 1) + " of " + R.length + '</div><div class="scene" aria-hidden="true">' + esc(r.emoji) +
-      '</div><div class="rulet">' + esc(r.t) + '</div><p class="story">' + esc(r.ex) + '</p><div class="row"><button class="btn alt" id="hx">🔊 Hear it</button></div></div><div class="actions"><button class="btn" id="nx">' + (i < R.length - 1 ? "Next" : "Let’s play!") + "</button></div>";
+      '</div><div class="rulet">' + esc(r.t) + '</div><p class="story">' + esc(r.ex) + '</p><div class="row"><button class="btn alt" id="hx">Hear it</button></div></div><div class="actions"><button class="btn" id="nx">' + (i < R.length - 1 ? "Next" : "Let’s play!") + "</button></div>";
     S.now = "Reading the rule: " + r.t;
     say(i === 0 ? S.q.intro : i === R.length - 1 ? "Memory trick: " + S.q.tip : "Got it? Here’s the next one.", []);
     $("#hx").onclick = () => speak(r.ex);
@@ -591,7 +611,7 @@ function discovery() {
     (d.place ? '<p class="tiny center">📍 ' + esc(d.place) + "</p>" : "") + r.html +
     '<div class="meanbox">✨ ' + esc(d.fact) + "</div>" +
     (r.found.length ? '<p class="tiny">🔎 Spot today’s words: <b>' + r.found.map(esc).join(", ") + "</b></p>" : "") +
-    '<div class="row"><button class="btn alt" id="dh">🔊 Hear it</button></div></div><div class="actions"><button class="btn" id="dgo">Check what you learned</button></div>';
+    '<div class="row"><button class="btn alt" id="dh">Hear it</button></div></div><div class="actions"><button class="btn" id="dgo">Check what you learned</button></div>';
   say("Time for a discovery! Read it, or tap Hear it. Then I’ll ask two questions.", []);
   $("#dh").onclick = () => speak(d.text.join(" ") + " " + d.fact);
   $("#dgo").onclick = () => {
@@ -817,7 +837,7 @@ function sayGame(n, total, targets, done, isWords) {
     const x = targets[k]; let got = false;
     stage.innerHTML = '<div class="card center"><div class="small">Game ' + n + " of " + total + " · Say it aloud · " + (k + 1) + " of " + targets.length + "</div>" +
       (isWords ? '<div class="bigword">' + esc(x.text) + '</div><div class="resp">' + esc(x.say) + '</div><p class="tiny">' + esc(x.tip) + "</p>" : '<div class="sayline">' + esc(x.text) + "</div>") +
-      '<div class="row"><button class="btn alt" id="ls">🔊 Listen</button><button class="btn" id="mic">🎤 Say it</button></div><p class="stat" id="stat" aria-live="polite"></p><button class="mini" id="self">I said it out loud</button></div><div class="actions" id="act"></div>';
+      '<div class="row"><button class="btn alt" id="ls">Listen</button><button class="btn" id="mic">Say it</button></div><p class="stat" id="stat" aria-live="polite"></p><button class="mini" id="self">I said it out loud</button></div><div class="actions" id="act"></div>';
     S.now = "Saying " + x.text;
     say(isWords ? "Listen first, then say “" + x.text + "” like me. " + x.tip : "Listen to me read it, then you read it. Take it slowly!",
         isWords ? ["Break it into parts: " + x.say + ".", "Say it slowly first, then a bit faster."] : ["Read it in small chunks, then say the whole thing.", "Listen again, then copy the rhythm."]);
@@ -863,7 +883,7 @@ function createWords() {
   let pick = { w: null, a: null, b: null }, made = false;
   stage.innerHTML = '<div class="card"><div class="small">Make your own</div><h3>Build a silly sentence!</h3><p class="tiny">Pick one from each row.</p><div class="lbl">Pick a word</div><div class="chips" id="g1"></div>' +
     '<div id="more" hidden><div class="lbl">Pick how it starts</div><div class="chips" id="g2"></div><div class="lbl">Pick how it ends</div><div class="chips" id="g3"></div></div>' +
-    '<div class="preview" id="pv">Pick a word to begin.</div><div class="row"><button class="btn alt" id="rd" disabled>🔊 Read it aloud</button><button class="btn" id="ok" disabled>I love it!</button></div></div><div class="actions" id="act"></div>';
+    '<div class="preview" id="pv">Pick a word to begin.</div><div class="row"><button class="btn alt" id="rd" disabled>Read it aloud</button><button class="btn" id="ok" disabled>I love it!</button></div></div><div class="actions" id="act"></div>';
   S.now = "Building a silly sentence";
   say("Now it’s your turn! Build the silliest sentence you can.", ["Try a word you’re not so sure about. A silly sentence helps you remember it."]);
   const sentence = () => pick.a + " " + pick.w + " " + pick.b;
@@ -1043,14 +1063,14 @@ async function report() {
     (res && res.boss ? '<div class="card center"><div class="medal">' + ({ gold: "🥇", silver: "🥈", bronze: "🥉" })[res.boss.tier] + '</div><h3>Boss Quest beaten: ' + ({ gold: "Gold!", silver: "Silver!", bronze: "Bronze!" })[res.boss.tier] + '</h3><p>' +
       (res.boss.tier === "gold" ? "Wow, you know this chapter inside out." : res.boss.bridge ? "That was a tough one. A short Practice Time quest will make it feel easy. It’s waiting on the menu." : "Nicely done! A few tricky ones will keep coming back in your warm-ups.") + "</p></div>" : "") +
     (synced ? "" : '<p class="tiny">Saved on this device. It will sync when you’re back online.</p>') + '</div>' +
-    '<div class="card"><div class="stats"><div><b>' + S.stars + '</b>stars</div><div><b>' + fmt(S.elapsed) + '</b>time</div><div><b>🔥 ' + st.streak.count + '</b>day streak</div></div></div>' +
+    '<div class="card"><div class="stats"><div><b>' + S.stars + '</b>stars</div><div><b>' + fmt(S.elapsed) + '</b>time</div><div><b>' + st.streak.count + '</b>day streak</div></div></div>' +
     (newB.length ? '<div class="card"><h3>New badges</h3><div class="shelf">' + newB.map(id => "<span>" + esc((cat[id] || { icon: "🏅" }).icon) + " " + esc((cat[id] || { name: id }).name) + "</span>").join("") + "</div></div>" : "") +
     (words.length ? '<div class="card"><h3>Today you learned</h3><div class="vgrid">' + words.map(x => {
       const c = changed.filter(z => z.w === x.id)[0];
       return '<div class="vcard ' + (c ? c.medal : "bronze") + '"><b>' + esc(x.emoji) + " " + esc(x.label) + "</b><span>" + esc(x.mean) + "</span><span>" + (c ? med[c.medal] + (c.isNew ? " · new in your vault" : "") + (maths && c.lvl ? " · Level " + c.lvl : "") : "🥉") + "</span></div>";
     }).join("") + '</div><p class="tiny" style="margin-top:10px">These ' + (maths ? "skills" : "words") + ' will come back in your warm-ups. Get them right to turn them silver and gold!</p></div>'
       : '<div class="card"><h3>Today you learned</h3><p>' + esc(S.q.rules.map(r => r.t).join(" · ")) + "</p></div>") +
-    (S.created.length ? '<div class="card"><h3>' + (maths ? "Your shop result" : "Your sentence") + '</h3><p class="story">' + esc(S.created[S.created.length - 1].text) + '</p><button class="btn alt" id="hs">🔊 Hear it</button></div>' : "") +
+    (S.created.length ? '<div class="card"><h3>' + (maths ? "Your shop result" : "Your sentence") + '</h3><p class="story">' + esc(S.created[S.created.length - 1].text) + '</p><button class="btn alt" id="hs">Hear it</button></div>' : "") +
     '<div class="card"><p>' + esc(st.rank.icon) + " <b>" + esc(st.rank.title) + "</b>" + (st.rank.next ? " · " + st.rank.next.need + " more badge" + (st.rank.next.need > 1 ? "s" : "") + " to become a " + esc(st.rank.next.title) : "") + "</p></div>" +
     '<div class="card"><h3>How was it, ' + esc(st.name) + '?</h3>' +
     RATE.map(r => '<div class="rate"><span>' + esc(r[1]) + '</span><div data-k="' + r[0] + '">' + EM.map(e => '<button data-e="' + e[0] + '" aria-label="' + e[1] + '">' + e[0] + "</button>").join("") + "</div></div>").join("") + "</div>" +

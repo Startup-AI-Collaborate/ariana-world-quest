@@ -46,7 +46,7 @@ async function load() {
   const CATN = { history: "📜 History", geography: "🌍 Geography", didyouknow: "💡 Did you know", maths: "🔢 Maths magic" };
   const dc = pr.discoveries, pct = dc.asked ? Math.round(100 * dc.firstTryRight / dc.asked) : null;
   const progressCard = '<div class="card"><h3>Lessons finished</h3>' +
-    ['english', 'maths'].map(sb => { const p = pr[sb]; return '<div class="qa"><b>' + (sb === "maths" ? "💰 Money Maths" : "📚 Love English") + '</b><br>' + '<b>' + p.questsDone + ' of ' + p.questsTotal + '</b> lessons finished' + bar(p.questsDone, p.questsTotal) +
+    ['english', 'maths'].map(sb => { const p = pr[sb]; return '<div class="qa"><b>' + (sb === "maths" ? "Money Maths" : "Love English") + '</b><br>' + '<b>' + p.questsDone + ' of ' + p.questsTotal + '</b> lessons finished' + bar(p.questsDone, p.questsTotal) +
       'This week: ' + plural(p.daysThisWeek, "day") + ', ' + p.minutesThisWeek + ' min<br>All time: ' + plural(p.sessions, "session") + ', ' + p.minutes + ' min' + (p.practice ? ' (' + p.practice + ' practice)' : '') + '<br>Last played: ' + esc(p.lastPlayed ? new Date(p.lastPlayed + "T12:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : 'not yet') + '</div>'; }).join('') +
     '<p style="margin:12px 0 4px"><b>🔭 Discoveries in Love English</b></p>' +
     Object.keys(CATN).map(k => '<div>' + CATN[k] + ': <b>' + dc.cats[k].done + ' of ' + dc.cats[k].total + '</b>' + bar(dc.cats[k].done, dc.cats[k].total) + '</div>').join('') +
@@ -54,20 +54,20 @@ async function load() {
   const KIND = { words: "Words", grammar: "Grammar", maths: "Real-world maths", boss: "👑 Boss Quest" };
   const upCard = '<div class="card"><h3>Coming up next</h3>' + ['english', 'maths'].map(sb => {
     const u = d.upcoming[sb];
-    return '<div class="qa"><b>' + (sb === "maths" ? "💰 Money Maths" : "📚 Love English") + '</b><br>' + (u.length
+    return '<div class="qa"><b>' + (sb === "maths" ? "Money Maths" : "Love English") + '</b><br>' + (u.length
       ? u.map((q, i) => '<p style="margin:8px 0 0">' + (i === 0 ? '👉 <b>Next: ' : '<span class="small">Then:</span> <b>') + esc(q.title) + '</b> <span class="small">(' + (KIND[q.kind] || q.kind) + ')</span>' +
         (q.topics.length ? '<br><span class="small">' + (sb === "maths" ? "Skills: " : "Words: ") + esc(q.topics.slice(0, 6).join(", ")) + '</span>' : '') +
         (q.discover ? '<br><span class="small">' + esc(q.discover.emoji || "🔭") + ' Discovery: ' + esc(q.discover.title) + '</span>' : '') + '</p>').join('')
       : '<p class="tiny">All lessons finished! Practice quests keep the skills fresh.</p>') + '</div>';
   }).join('') + '</div>';
   const jCard = ['english', 'maths'].map(sb => { const j = d.journey[sb], dn = j.filter(x => x.status === "done").length;
-    return '<div class="card"><h3>' + (sb === "maths" ? "💰 Money Maths" : "📚 Love English") + ' · ' + dn + ' of ' + j.length + ' done</h3>' + bar(dn, j.length) +
+    return '<div class="card"><h3>' + (sb === "maths" ? "Money Maths" : "Love English") + ' · ' + dn + ' of ' + j.length + ' done</h3>' + bar(dn, j.length) +
       j.map(x => (x.chapter && (x.n - 1) % 6 === 0 && d.chapters ? '<p style="margin:16px 0 2px"><b>' + esc(d.chapters[sb][x.chapter - 1].emoji + " Chapter " + x.chapter + ": " + d.chapters[sb][x.chapter - 1].title) + '</b></p>' : '') + '<p style="margin:8px 0 0">' + (x.status === "done" ? "✅" : x.status === "next" ? "👉" : "⚪") + ' <b>' + x.n + '. ' + esc(x.title) + '</b> <span class="small">(' + (KIND[x.kind] || x.kind) + ')</span>' +
         (x.status === "done" ? '<br><span class="small">Finished ' + esc(x.first) + ' · ⭐ ' + x.best + (x.tier ? ' · ' + ({ gold: "🥇", silver: "🥈", bronze: "🥉" })[x.tier] + ' Boss result' : '') + (x.times > 1 ? ' · played ' + x.times + ' times' : '') + '</span>' : x.status === "next" ? '<br><span class="small">Next up</span>' : '') +
         (x.discover ? '<br><span class="small">🔭 ' + esc(x.discover) + '</span>' : '') + '</p>').join('') + '</div>'; }).join('');
   const html = '<!--T:next-->' + upCard + '<!--T:journey-->' + jCard + '<!--T:progress-->' + progressCard +
     '<div class="card"><h3>' + esc(d.name) + ' at a glance</h3><p class="tiny">Each subject keeps its own stars, streak, rank and badges. Average session: ' + d.avgMinutes + ' min.</p>' +
-    ['english', 'maths'].map(sb => { const x = d.subjects[sb]; return '<div class="qa"><b>' + (sb === "maths" ? "💰 Money Maths" : "📚 Love English") + '</b><br>' + x.sessions + ' sessions · ⭐ ' + x.stars + ' · 🔥 ' + x.streak.count + '-day streak (best ' + x.streak.best + ', ' + x.streak.freezes + ' freeze' + (x.streak.freezes === 1 ? '' : 's') + ' left) · ' + esc(x.rank.icon + ' ' + x.rank.title) + ' · ' + x.badges + ' badges</div>'; }).join('') +
+    ['english', 'maths'].map(sb => { const x = d.subjects[sb]; return '<div class="qa"><b>' + (sb === "maths" ? "Money Maths" : "Love English") + '</b><br>' + x.sessions + ' sessions · ⭐ ' + x.stars + ' · 🔥 ' + x.streak.count + '-day streak (best ' + x.streak.best + ', ' + x.streak.freezes + ' freeze' + (x.streak.freezes === 1 ? '' : 's') + ' left) · ' + esc(x.rank.icon + ' ' + x.rank.title) + ' · ' + x.badges + ' badges</div>'; }).join('') +
     '<p class="tiny" style="margin-top:10px">' + d.words.length + ' words and skills collected (' + counts.gold + ' gold, ' + counts.silver + ' silver, ' + counts.bronze + ' bronze)</p></div>' +
 
     '<!--T:work--><div class="card"><h3>Words and skills that need another look</h3>' + (struggling.length
@@ -95,11 +95,11 @@ async function load() {
       : '<p class="tiny">Add ANTHROPIC_API_KEY on the server to create new quests with Claude.</p>') + "</div>" +
 
     '<div class="card"><h3>Settings</h3><p class="tiny">Live Hooty: ' + (d.ai.enabled ? "on (" + esc(d.ai.coachModel) + ", up to " + d.ai.coachLimit + " questions a day)" : "off") + '<br>Data folder: ' + esc(d.dataDir) + '</p>' +
-    '<p class="small" style="margin:10px 0 0">Keep a copy of all her progress (download it now and then and save it somewhere safe):</p><div class="actions" style="margin:8px 0 14px"><button class="btn alt" id="bkGo">⬇️ Download a backup</button></div>' +
+    '<p class="small" style="margin:10px 0 0">Keep a copy of all her progress (download it now and then and save it somewhere safe):</p><div class="actions" style="margin:8px 0 14px"><button class="btn alt" id="bkGo">Download a backup</button></div>' +
     '<label class="small" for="rs">Reset all progress (stars, words, badges). Type RESET:</label><input class="field" id="rs" placeholder="RESET"><div class="actions" style="margin-top:12px"><button class="btn alt" id="rsGo">Reset progress</button></div></div>';
   const parts = html.split(/<!--T:(\w+)-->/); const panes = {};
   for (let i = 1; i < parts.length; i += 2) panes[parts[i]] = parts[i + 1];
-  const TABS = [["next", "👉 Next up"], ["journey", "🗺️ All lessons"], ["progress", "📈 Progress"], ["work", "📝 Her work"], ["manage", "⚙️ Manage"]];
+  const TABS = [["next", "Next up"], ["journey", "All lessons"], ["progress", "Progress"], ["work", "Her work"], ["manage", "Manage"]];
   let cur = lsGet("wq_ptab"); if (!panes[cur]) cur = "next";
   const show = k => {
     cur = k; try { localStorage.setItem("wq_ptab", k); } catch (e) { /* ignore */ }
