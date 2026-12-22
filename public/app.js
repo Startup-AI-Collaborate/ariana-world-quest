@@ -27,7 +27,7 @@ const META = {
 };
 const M = window.MATHS;
 // how hard Money Maths numbers are for each skill (1-3). The server raises it after clean days and lowers it after a rough one.
-const lvlOf = id => { const w = ((APP.state && APP.state.words) || []).filter(x => x.w === id)[0]; return (w && w.lvl) || 1; };
+const lvlOf = id => { const w = ((APP.state && APP.state.words) || []).filter(x => x.w === id)[0]; if (w) return w.lvl || 1; const u = ((S && S.q.units) || []).filter(x => x.id === id)[0]; return (u && u.lvl0) || 1; };
 let sound = true;
 let ACCESS = lsGet("wq_access") || "";
 
@@ -156,7 +156,10 @@ const STICKER = {
   english: '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M18 34l8-20 14 14h20l14-14 8 20v32a32 32 0 0 1-64 0z" fill="#FFD23F"/><circle cx="38" cy="48" r="11" fill="#FFFFFF"/><circle cx="62" cy="48" r="11" fill="#FFFFFF"/><circle cx="40" cy="49" r="5" fill="#111111"/><circle cx="60" cy="49" r="5" fill="#111111"/><path d="M45 62h10l-5 8z" fill="#111111"/></svg>',
   maths: '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M22 42l-4-24 20 13zM78 42l4-24-20 13z" fill="#FFD23F"/><ellipse cx="50" cy="60" rx="38" ry="31" fill="#FFD23F"/><rect x="40" y="32" width="20" height="5" fill="#111111"/><circle cx="37" cy="51" r="8" fill="#FFFFFF"/><circle cx="63" cy="51" r="8" fill="#FFFFFF"/><circle cx="38" cy="52" r="4" fill="#111111"/><circle cx="62" cy="52" r="4" fill="#111111"/><ellipse cx="50" cy="71" rx="14" ry="9.5" fill="#111111"/><ellipse cx="45" cy="71" rx="2.6" ry="3.6" fill="#FFD23F"/><ellipse cx="55" cy="71" rx="2.6" ry="3.6" fill="#FFD23F"/></svg>'
 };
-const two = n => (n < 10 ? "0" : "") + n;
+const two = n => (n > EXTRA ? "+" + (n - EXTRA) : (n < 10 ? "0" : "") + n);
+// quests a parent adds in Manage have ids above 1000 and are shown as "Extra 1", "Extra 2" ...
+const EXTRA = 1000;
+const lessonNo = id => (id > EXTRA ? "Extra " + (id - EXTRA) : "Lesson " + id);
 
 /* ---------- Hooty the coach ---------- */
 let hintList = [], hintI = 0;
@@ -278,11 +281,16 @@ function top() {
   const sub = sb => {
     const o = ov[sb];
     const line1 = o.next ? "Next: " + o.next.title : "All quests done!";
-    const line2 = o.due ? " · " + o.due + (sb === "maths" ? " skill" : " word") + (o.due > 1 ? "s" : "") + " to review" : "";
+    const line2 = o.due ? " · " + o.due + " to review" : "";
     return esc(line1) + "<br>" + o.done + " of " + o.total + " quests done" + esc(line2) +
       "<br>★ " + o.stars + " · " + o.streak.count + "-day streak · " + esc(o.rank.title);
   };
-  stage.innerHTML =
+  // From lesson 31 the plan is two short sessions a day, one in each subject, in any order. It is only a suggestion.
+  const both = ov.english.level2 || ov.maths.level2, tickOf = sb => (ov[sb].playedToday ? "✓" : "○");
+  const doneToday = (ov.english.playedToday ? 1 : 0) + (ov.maths.playedToday ? 1 : 0);
+  const todayCard = both ? '<div class="card today"><h3>Today’s two quests</h3><p class="todo"><span class="' + (ov.english.playedToday ? "on" : "") + '">' + tickOf("english") + ' Love English</span><span class="' + (ov.maths.playedToday ? "on" : "") + '">' + tickOf("maths") + ' Money Maths</span></p><p class="tiny" style="margin:0">' +
+    (doneToday === 2 ? "Both done. What a day! See you tomorrow." : doneToday === 1 ? "One done, well played! Do the other one now, later, or not at all today." : "About 15 minutes each. Pick any one first. If today is busy, one is fine too.") + "</p></div>" : "";
+  stage.innerHTML = todayCard +
     '<div class="subjgrid"><button class="subj eng" id="sEng"><span class="big" aria-hidden="true">' + STICKER.english + '</span><span><b>Love English</b><small>' + sub("english") + '</small></span></button>' +
     '<button class="subj mth" id="sMath"><span class="big" aria-hidden="true">' + STICKER.maths + '</span><span><b>Money Maths</b><small>' + sub("maths") + '</small></span></button></div>' +
     '<p class="tiny center"><a href="/parent">Progress &amp; coming up</a></p>';
@@ -303,12 +311,13 @@ const resumeKey = sb => "wq_resume_" + sb;
 function saveResume() {
   if (!S || S.phase < 0 || S.phase > 3) return;
   const snap = Object.assign({}, S, { timer: null });
-  lsSet(resumeKey(S.subject), JSON.stringify({ at: Date.now(), phase: S.phase, S: snap }));
+  lsSet(resumeKey(S.subject), JSON.stringify({ v: 2, at: Date.now(), phase: S.phase, S: snap }));
 }
 function getResume(sb) {
   try {
     const r = JSON.parse(lsGet(resumeKey(sb)) || "null");
     if (!r || !r.S || !r.S.q || Date.now() - r.at > RESUME_DAYS * 864e5) return null;
+    if (sb === "english" && !(r.v >= 2) && r.S.q.id > 30 && r.S.q.id < EXTRA) r.S.q.id += EXTRA;   // saved before lessons 31 to 60 existed
     return r;
   } catch (e) { return null; }
 }
@@ -321,14 +330,14 @@ function resumeQuest(r) {
   setStars(S.stars); $("#clock").textContent = fmt(S.elapsed || 0);
   go(r.phase);
 }
-const lessonName = q => (q.practice ? "Practice time" : "Lesson " + q.id + ": " + q.title);
+const lessonName = q => (q.practice ? "Practice time" : lessonNo(q.id) + ": " + q.title);
 
 function home() {
   endSession(); chrome(false); renderTrack(); window.scrollTo(0, 0);
   const st = APP.state, n = st.next, mt = META[SUBJECT];
   const rs = getResume(SUBJECT);
-  const due = (st.dueWords || []).length;
-  const unit = SUBJECT === "maths" ? "skill" : "word";
+  const due = (st.dueWords || []).length + (st.duePlaces || []).length + (st.dueUse || []).length;
+  const unit = SUBJECT === "maths" ? "skill" : "thing";
   let greet;
   if (SUBJECT === "maths") greet = st.streak.playedToday ? "Back for more money maths? I’m Penny, and I’m ready!" : "Hi " + st.name + "! I’m Penny the piggy bank. Ready to learn how real shops make money?";
   else greet = st.streak.playedToday ? "Great to see you again, " + st.name + "! Want another quest?" : st.streak.count > 0 ? "Welcome back, " + st.name + "! You’re on a " + st.streak.count + "-day streak. Ready?" : "Hi " + st.name + "! I’m Hooty, your word coach. Ready for a 15-minute quest?";
@@ -338,8 +347,8 @@ function home() {
   const carry = rs ? '<div class="card center"><div class="small">Carry on where you stopped</div><h3>' + esc(rs.S.q.emoji || "📍") + " " + esc(lessonName(rs.S.q)) + '</h3><p class="tiny">You got up to ' + STEP[rs.phase] + ". Your stars so far are kept.</p>" +
     '<div class="row"><button class="btn wide" id="carry">Carry on</button><button class="mini" id="fresh">Start it again instead</button></div></div>' : "";
   if (n) {
-    main = '<div class="card next"><span class="stick" aria-hidden="true">' + STICKER[SUBJECT] + '</span><div class="num"><b>' + two(n.id) + '</b><span>Lesson<br>of ' + st.quests.length + '</span></div><h2>' + esc(n.title) + '</h2><p class="tiny">' +
-      (n.kind === "boss" ? "Boss Quest" : n.kind === "grammar" ? "Grammar quest" : mt.quest) + ' · about 15 minutes</p>' +
+    main = '<div class="card next"><span class="stick" aria-hidden="true">' + STICKER[SUBJECT] + '</span><div class="num"><b>' + two(n.id) + '</b><span>' + (n.id > EXTRA ? "Extra<br>quest" : "Lesson<br>of " + st.quests.filter(q => q.id <= EXTRA).length) + '</span></div><h2>' + esc(n.title) + '</h2><p class="tiny">' +
+      (n.id > 30 && n.id <= EXTRA ? "Level 2 · " : "") + (n.kind === "boss" ? "Boss Quest" : n.label ? n.label + " quest" : n.kind === "grammar" ? "Grammar quest" : mt.quest) + ' · about 15 minutes</p>' +
       (due ? '<div class="meanbox">' + due + " " + unit + (due > 1 ? "s are" : " is") + ' ready for review in your warm-up</div>' : "") +
       '<button class="btn wide' + (rs ? " alt" : "") + '" id="go">Start the lesson ' + icon("arrow") + '</button><p class="tiny" style="margin:10px 0 0"><button class="mini" id="pick">Pick a different lesson</button></p></div>';
   } else {
@@ -379,9 +388,9 @@ function questMap() {
     const isNext = st.next && q.id === st.next.id;
     const cls = isNext ? "now" : q.done ? "done" : "";
     const tag = isNext ? "Up next" : q.done ? "✓ Done" + (q.times > 1 ? " · played " + q.times + " times" : "") : "Not played yet";
-    const kind = q.boss ? "Boss Quest" : q.kind === "grammar" ? "Grammar" : q.kind === "maths" ? "Maths" : "Words";
+    const kind = q.boss ? "Boss Quest" : q.label ? q.label : q.kind === "grammar" ? "Grammar" : q.kind === "maths" ? "Maths" : "Words";
     const disc = q.discover ? " · " + (CATS[q.discover.cat] || CATS.didyouknow).icon + " " + esc(q.discover.title) : "";
-    return head + '<button class="node ' + cls + '" data-id="' + q.id + '"><span class="e" aria-hidden="true">' + two(q.id) + '</span><span>Lesson ' + q.id + " · " + esc(q.title) + "<small>" + kind + " · " + tag + disc + "</small></span></button>";
+    return head + '<button class="node ' + cls + '" data-id="' + q.id + '"><span class="e" aria-hidden="true">' + two(q.id) + '</span><span>' + lessonNo(q.id) + " · " + esc(q.title) + "<small>" + kind + " · " + tag + disc + "</small></span></button>";
   }).join("");
   subScreen("All lessons", '<p class="tiny">' + doneN + " of " + st.quests.length + " lessons done. Tap any lesson to see what’s inside. You can play them in any order.</p>" + rows,
     maths ? "Here are all your money lessons. Pick any one you like!" : "Here are all your lessons. Pick any one you like!");
@@ -399,13 +408,14 @@ function lessonInfo(id) {
     : "<li><b>" + esc(x.t) + "</b>" + (x.d ? '<br><span class="tiny">' + esc(x.d) + "</span>" : "") + "</li>").join("");
   const d = q.discover, dc = d && (CATS[d.cat] || CATS.didyouknow);
   const status = q.done ? "✓ You’ve done this one" + (q.times > 1 ? " " + q.times + " times" : "") + (q.best ? " · best " + q.best + " ⭐" : "") : isNext ? "Up next on your path" : "Not played yet";
-  const body = '<div class="card"><div class="small">' + (c ? esc(c.emoji) + " Chapter " + c.n + ": " + esc(c.title) + " · " : "") + "Lesson " + q.id + '</div><div class="scene" aria-hidden="true">' + esc(q.emoji) + '</div>' +
+  const body = '<div class="card"><div class="small">' + (c ? esc(c.emoji) + " Chapter " + c.n + ": " + esc(c.title) + " · " : "") + lessonNo(q.id) + '</div><div class="scene" aria-hidden="true">' + esc(q.emoji) + '</div>' +
     '<h3 class="center">' + esc(q.title) + '</h3><p class="tiny center">' + esc(status) + " · about 15 minutes</p>" + (q.intro ? "<p>" + esc(q.intro) + "</p>" : "") + "</div>" +
     (learn ? '<div class="card"><h3>' + learnHead + '</h3><ul class="learn">' + learn + "</ul></div>" : "") +
     (d ? '<div class="card"><h3>' + dc.icon + " " + esc(dc.name) + ' discovery</h3><p><b>' + esc(d.emoji) + " " + esc(d.title) + "</b>" + (d.place ? '<br><span class="tiny">📍 ' + esc(d.place) + "</span>" : "") + "</p></div>" : "") +
+    ((q.places || []).length ? '<div class="card"><h3>🧭 Places you’ll explore</h3><div class="shelf">' + q.places.map(x => "<span>" + esc(x) + "</span>").join("") + "</div></div>" : "") +
     (q.games.length ? '<div class="card"><h3>Games inside</h3><div class="shelf">' + q.games.map(g => "<span>" + esc(g) + "</span>").join("") + "</div></div>" : "") +
     '<div class="actions"><button class="btn" id="startL">' + (q.done ? "Play it again" : "Start this lesson") + "</button></div>";
-  subScreen("Lesson " + q.id, body, q.done ? "Want another go? Replays bring your words back stronger." : "Ooh, this one looks fun. Ready when you are!", questMap);
+  subScreen(lessonNo(q.id), body, q.done ? "Want another go? Replays bring your words back stronger." : "Ooh, this one looks fun. Ready when you are!", questMap);
   $("#startL").onclick = () => startQuest(q.id, q.done);
 }
 
@@ -413,14 +423,17 @@ function vault() {
   const st = APP.state, maths = SUBJECT === "maths";
   const med = { bronze: "🥉 Bronze", silver: "🥈 Silver", gold: "🥇 Gold" };
   const words = st.words.slice().sort((a, b) => b.box - a.box || (a.label < b.label ? -1 : 1));
+  const card = w => '<button class="vcard ' + w.medal + '" data-w="' + esc(w.w) + '"><b>' + esc(w.emoji || "") + " " + esc(w.label) + "</b><span>" + esc(w.mean || "") + "</span><span>" + med[w.medal] + (maths ? " · Level " + (w.lvl || 1) : "") + "</span></button>";
+  const part = (type, head) => { const l = words.filter(w => w.type === type); return l.length ? (head ? "<h3>" + head + " (" + l.length + ")</h3>" : "") + '<div class="vgrid">' + l.map(card).join("") + "</div>" : ""; };
+  const nWords = words.filter(w => w.type === "word" || w.type === "skill").length;
   const body = words.length
-    ? '<p class="tiny">' + (maths ? "Skills" : "Words") + ' turn silver and gold when you get them right in your warm-ups. Tap a card to hear it.</p><div class="vgrid">' +
-      words.map(w => '<button class="vcard ' + w.medal + '" data-w="' + esc(w.w) + '"><b>' + esc(w.emoji || "") + " " + esc(w.label) + "</b><span>" + esc(w.mean || "") + "</span><span>" + med[w.medal] + (maths ? " · Level " + (w.lvl || 1) : "") + "</span></button>").join("") + "</div>"
+    ? '<p class="tiny">' + (maths ? "Skills" : "Words") + ' turn silver and gold when you get them right in your warm-ups. Tap a card to hear it.</p>' +
+      (maths ? part("skill") : part("word") + part("place", "🧭 Places") + part("rule", "🧱 Grammar and writing"))
     : '<div class="card center"><div class="scene">' + (maths ? "🧮" : "📚") + '</div><p>Your vault is empty. Finish a quest to collect your first ' + (maths ? "skills" : "words") + '!</p></div>';
-  subScreen((maths ? "Skill vault (" : "Word vault (") + words.length + ")", body, words.length ? "Look at everything you’ve learned! Tap one to hear it." : "Your vault is waiting for its first one.");
+  subScreen((maths ? "Skill vault (" : "Word vault (") + nWords + ")", body, words.length ? "Look at everything you’ve learned! Tap one to hear it." : "Your vault is waiting for its first one.");
   [].forEach.call(stage.querySelectorAll(".vcard"), b => {
     const w = words.filter(x => x.w === b.dataset.w)[0];
-    b.onclick = () => maths ? speak(w.label + ". " + w.mean) : speak(w.w, 0.7, true);
+    b.onclick = () => w.type === "word" ? speak(w.w, 0.7, true) : speak(w.label + ". " + w.mean + (w.note ? ". " + w.note : ""));
   });
 }
 
@@ -485,11 +498,35 @@ function go(n) {
 function wr(w, ok) { const r = S.wordRes[w] = S.wordRes[w] || { right: 0, wrong: 0 }; if (ok) r.right++; else r.wrong++; }
 
 /* ---------- 1. warm-up ---------- */
+// A board of pairs to match. pairs: [{ k: review-box id or null, a, b, bad: 0 }]
+function matchBoard(o, done) {
+  const pairs = o.pairs, right = shuffle(pairs.map((p, i) => ({ i, b: p.b })));
+  stage.innerHTML = '<div class="card"><h3>' + esc(o.title) + '</h3><p class="tiny">' + esc(o.how) + '</p><div class="pairs"><div id="L">' +
+    pairs.map((p, i) => '<button class="tile" data-i="' + i + '">' + esc(p.a) + "</button>").join("") + '</div><div id="R">' +
+    right.map(r => '<button class="tile' + (/\S{14}/.test(r.b) ? " tight" : "") + '" data-i="' + r.i + '">' + esc(r.b) + "</button>").join("") + '</div></div></div><div class="actions" id="act"></div>';
+  say(o.say, o.hints);
+  let selL = null, matched = 0;
+  const L = [].slice.call(stage.querySelectorAll("#L .tile")), Rr = [].slice.call(stage.querySelectorAll("#R .tile"));
+  L.forEach(b => { b.onclick = () => { if (b.classList.contains("done")) return; L.forEach(x => x.classList.remove("sel")); b.classList.add("sel"); selL = b; }; });
+  Rr.forEach(b => { b.onclick = () => {
+    if (b.classList.contains("done")) return;
+    if (!selL) { say(o.first); return; }
+    const p = pairs[+selL.dataset.i];
+    if (p.b === pairs[+b.dataset.i].b) {                      // compare the text, so two tiles with the same answer both count
+      selL.classList.remove("sel"); selL.classList.add("done"); b.classList.add("done"); selL = null; matched++; good();
+      if (p.k) S.reviewRes[p.k] = p.bad ? { right: 0, wrong: p.bad } : { right: 1, wrong: 0 };
+      if (matched === pairs.length) done(); else say("Yes! Match found.");
+    } else {
+      p.bad++; S.wrong++; S.log.warm = S.log.warm || { wrong: 0 }; S.log.warm.wrong++;
+      oops(); shake(b); shake(selL); say("Almost! Those two don’t go together. Try again.");
+    }
+  }; });
+}
 function warm() {
-  const maths = S.subject === "maths";
+  const maths = S.subject === "maths", st = APP.state;
   S.ctx = maths ? "Warm-up: matching sums with their answers" : "Warm-up: matching words with their twins or meanings";
-  const own = maths ? (S.q.skills || []) : (S.q.words || []).map(w => w.w);
-  const due = (APP.state.dueWords || []).filter(w => own.indexOf(w.w) < 0 && (!maths || M.has(w.w))).slice(0, 4);
+  const own = maths ? (S.q.skills || []) : (S.q.words || []).map(w => w.w).concat((S.q.places || []).map(p => p.unit), "rule:" + S.q.id);
+  const due = (st.dueWords || []).filter(w => own.indexOf(w.w) < 0 && (!maths || M.has(w.w))).slice(0, 4);
   const pairs = [];
   due.forEach(w => {
     if (maths) {
@@ -499,31 +536,38 @@ function warm() {
     } else pairs.push({ k: w.w, a: w.w, b: w.mean, bad: 0 });
   });
   S.q.warm.slice(0, 4 - pairs.length).forEach(p => pairs.push({ k: null, a: String(p[0]), b: String(p[1]), bad: 0 }));
-  const R = shuffle(pairs.map((p, i) => ({ i, b: p.b })));
-  const title = maths ? (due.length ? "Old skills, new numbers!" : "Warm up your number brain!") : (due.length ? "Old words, new tricks!" : "Wake up your brain!");
-  const how = maths ? "Tap a sum, then tap its answer." : "Tap a word, then tap the one that matches it" + (due.length ? " or tells what it means" : "") + ".";
-  stage.innerHTML = '<div class="card"><h3>' + title + '</h3><p class="tiny">' + how + '</p><div class="pairs"><div id="L">' +
-    pairs.map((p, i) => '<button class="tile" data-i="' + i + '">' + esc(p.a) + "</button>").join("") + '</div><div id="R">' +
-    R.map(r => '<button class="tile" data-i="' + r.i + '">' + esc(r.b) + "</button>").join("") + '</div></div></div><div class="actions" id="act"></div>';
-  say(maths ? (due.length ? "Warm-up time! Some old skills want another go." : "Let’s warm up with some quick sums!") : (due.length ? "Warm-up time! Some of your old words want to say hello again." : "Let’s wake up your brain! Match each word with its twin."),
-      maths ? ["Start with the sum you can do fastest.", "Work each sum out in your head, then look for the answer."] : ["Start with the pair you’re surest about.", "Say each word out loud. Which ones sound like they go together?"]);
-  let selL = null, matched = 0;
-  const L = [].slice.call(stage.querySelectorAll("#L .tile")), Rr = [].slice.call(stage.querySelectorAll("#R .tile"));
-  L.forEach(b => { b.onclick = () => { if (b.classList.contains("done")) return; L.forEach(x => x.classList.remove("sel")); b.classList.add("sel"); selL = b; }; });
-  Rr.forEach(b => { b.onclick = () => {
-    if (b.classList.contains("done")) return;
-    if (!selL) { say(maths ? "Pick a sum on the left first!" : "Pick a word on the left first!"); return; }
-    const p = pairs[+selL.dataset.i];
-    if (selL.dataset.i === b.dataset.i) {
-      selL.classList.remove("sel"); selL.classList.add("done"); b.classList.add("done"); selL = null; matched++; good();
-      if (p.k) S.reviewRes[p.k] = p.bad ? { right: 0, wrong: p.bad } : { right: 1, wrong: 0 };
-      if (matched === pairs.length) { addStars(2); badge("warm"); burst(); say("Brain switched on! Let’s go.", []); nextBtn(S.q.kind === "grammar" ? "Learn the rules" : maths ? "Learn the skills" : "Meet the words", () => go(1)); }
-      else say("Yes! Match found.");
-    } else {
-      p.bad++; S.wrong++; S.log.warm = S.log.warm || { wrong: 0 }; S.log.warm.wrong++;
-      oops(); shake(b); shake(selL); say("Almost! Those two don’t go together. Try again.");
-    }
-  }; });
+
+  // places that are due get a match of their own, filled up to three with places she already knows
+  const places = (st.duePlaces || []).filter(p => own.indexOf(p.w) < 0).map(p => ({ k: p.w, a: p.label, b: p.mean, bad: 0 }));
+  if (places.length && places.length < 3) shuffle((st.words || []).filter(w => w.type === "place" && own.indexOf(w.w) < 0)).forEach(w => {
+    if (places.length < 3 && !places.some(p => p.k === w.w || p.b === w.mean)) places.push({ k: null, a: w.label, b: w.mean, bad: 0 });
+  });
+  const use = (st.dueUse || []).filter(x => own.indexOf(x.unit) < 0);
+
+  const steps = [next => matchBoard({
+    pairs, title: maths ? (due.length ? "Old skills, new numbers!" : "Warm up your number brain!") : (due.length ? "Old words, new tricks!" : "Wake up your brain!"),
+    how: maths ? "Tap a sum, then tap its answer." : "Tap a word, then tap the one that matches it" + (due.length ? " or tells what it means" : "") + ".",
+    say: maths ? (due.length ? "Warm-up time! Some old skills want another go." : "Let’s warm up with some quick sums!") : (due.length ? "Warm-up time! Some of your old words want to say hello again." : "Let’s wake up your brain! Match each word with its twin."),
+    first: maths ? "Pick a sum on the left first!" : "Pick a word on the left first!",
+    hints: maths ? ["Start with the sum you can do fastest.", "Work each sum out in your head, then look for the answer."] : ["Start with the pair you’re surest about.", "Say each word out loud. Which ones sound like they go together?"]
+  }, next)];
+  if (places.length > 1) steps.push(next => { S.ctx = "Warm-up: matching places with their capitals or clues"; matchBoard({
+    pairs: places, title: "Where in the world?", how: "Tap a place, then tap its capital or its clue.", say: "Your old places are back! What do you remember about each one?",
+    first: "Pick a place on the left first!", hints: ["Start with the place you know best.", "Picture the map. Where was the pin?"] }, next); });
+  if (use.length) steps.push(next => { S.ctx = "Warm-up: using old words and rules again"; quiz("Warm-up · Use it again", use.map(x => ({
+    q: "Fill the gap", pre: esc(x.s).replace("___", "<b>_____</b>"), opts: x.opts, ans: x.ans, why: x.why, hints: [x.hint, "Read the sentence out loud with each choice."], remind: x.hint, review: x.unit })), "use", next); });
+  let i = 0;
+  const step = () => steps[i](() => {
+    i++;
+    const last = i >= steps.length;
+    if (!last && $("#act") && stage.querySelector(".pairs")) { addStars(1); say("Lovely! One more quick one.", []); nextBtn("Next", step); return; }
+    if (!last) { step(); return; }
+    addStars(2); badge("warm"); burst();
+    if (!stage.querySelector(".pairs")) { go(1); return; }
+    say("Brain switched on! Let’s go.", []);
+    nextBtn(S.q.kind === "grammar" ? "Learn the rules" : maths ? "Learn the skills" : "Meet the words", () => go(1));
+  });
+  step();
 }
 
 /* ---------- 2. meet ---------- */
@@ -588,7 +632,58 @@ const CATS = {
   didyouknow: { icon: "💡", name: "Did you know?" },
   maths:      { icon: "🔢", name: "Maths magic" }
 };
-function afterMeet() { if (S.q.discover) discovery(); else go(2); }
+// After the lesson's own cards: a reading passage (some lessons), then the discovery, then the World Explorer map.
+function afterMeet() {
+  const parts = [S.q.passage && passage, S.q.discover && discovery, (S.q.places || []).length && explore].filter(Boolean);
+  let i = 0;
+  const next = () => { if (i < parts.length) { window.scrollTo(0, 0); parts[i++](next); } else go(2); };
+  next();
+}
+const linesHTML = p => p.text.map(t => '<p class="story read">' + (p.poem ? t.split(" / ").map(esc).join("<br>") : esc(t)) + "</p>").join("");
+function passage(done) {
+  const p = S.q.passage;
+  S.ctx = "Reading: " + p.title; S.now = p.title;
+  stage.innerHTML = '<div class="card"><div class="small">' + (p.poem ? "🎵 Read the poem" : "🔎 Read and find the clues") + '</div><div class="scene" aria-hidden="true">' + esc(p.emoji) + '</div><h3 class="center">' + esc(p.title) + "</h3>" + linesHTML(p) +
+    '<div class="row"><button class="btn alt" id="dh">Hear it</button></div></div><div class="actions"><button class="btn" id="dgo">I’ve read it</button></div>';
+  say(p.poem ? "Read it slowly. Can you feel the beat?" : "Read this carefully, like a detective. You can look back at it while you answer.", []);
+  $("#dh").onclick = () => speak(p.text.join(" ").replace(/ \/ /g, ", "));
+  const look = '<details class="look"><summary>Look back at the ' + (p.poem ? "poem" : "story") + "</summary>" + linesHTML(p) + "</details>";
+  $("#dgo").onclick = () => quiz(p.title, p.quiz.map(x => ({ q: x.q, opts: x.opts, ans: x.ans, why: x.why, w: S.q.kind === "grammar" ? "rule:" + S.q.id : undefined, html: look,
+    hints: ["Tap “Look back” and read that part again.", "Cross out the answers that the text does not say."], remind: "Tap “Look back” and hunt for the clue." })), "read", done);
+}
+
+/* ---------- World Explorer: outline maps with numbered pins ---------- */
+function mapHTML(places, opts) {
+  opts = opts || {};
+  const map = places[0].map, pts = places.map(p => window.MAPS.xy(map, p.lat, p.lon)), v = window.MAPS.view(map, pts), r = v[2] * 0.038;
+  return '<svg class="map" viewBox="' + v.map(n => +n.toFixed(1)).join(" ") + '" role="group" aria-label="' + (map === "in" ? "Map of India" : "World map") + '"><path class="land" d="' + window.MAPS.path(map) + '"/>' +
+    pts.map((p, i) => '<g class="pin' + (opts.tap ? " tap" : "") + '" data-p="' + i + '" transform="translate(' + p[0].toFixed(1) + " " + p[1].toFixed(1) + ')">' + (opts.tap ? '<circle class="hit" r="' + (r * 1.6).toFixed(1) + '"/>' : "") +
+      '<circle class="dot" r="' + r.toFixed(1) + '"/><text font-size="' + (r * 1.35).toFixed(1) + '" y="' + (r * 0.48).toFixed(1) + '">' + (i + 1) + "</text></g>").join("") + "</svg>";
+}
+const factOf = p => (p.cap ? "Capital: " + p.cap : p.clue.charAt(0).toUpperCase() + p.clue.slice(1));
+function explore(done) {
+  const P = S.q.places, seen = {};
+  // a map shows one drawing at a time, so India and world places in the same Boss Quest get a map each
+  const groups = ["in", "w"].map(m => P.filter(p => p.map === m)).filter(g => g.length);
+  let g = 0;
+  function show() {
+    const list = groups[g];
+    S.ctx = "World Explorer: finding places on a map"; S.now = list.map(p => p.name).join(", ");
+    stage.innerHTML = '<div class="card"><div class="small">🧭 World Explorer</div><h3>Tap every pin</h3>' + mapHTML(list, { tap: true }) +
+      '<div class="pinbtns">' + list.map((p, i) => '<button class="chip pick" data-p="' + i + '">' + (i + 1) + "</button>").join("") + '</div><div class="meanbox" id="pinfo" aria-live="polite">Tap a number to find out what is there.</div></div><div class="actions" id="act"></div>';
+    say("Let’s explore! Tap each pin on the map.", []);
+    const open = i => {
+      const p = list[i]; seen[p.unit] = true; good();
+      [].forEach.call(stage.querySelectorAll("[data-p]"), x => { x.classList.toggle("sel", +x.dataset.p === i); if (+x.dataset.p === i) x.classList.add("seen"); });
+      stage.querySelector('.pinbtns [data-p="' + i + '"]').textContent = (i + 1) + " · " + p.name;
+      $("#pinfo").innerHTML = "<b>" + esc(p.emoji) + " " + esc(p.name) + "</b><br>" + esc(factOf(p)) + "<br>" + esc(p.note) + '<br><button class="mini" id="ph" style="margin-top:8px">Hear it</button>';
+      $("#ph").onclick = () => speak(p.name + ". " + factOf(p) + ". " + p.note);
+      if (list.every(x => seen[x.unit]) && !$("#nx")) { say("You found them all! Look once more, then let’s go.", []); nextBtn(g < groups.length - 1 ? "Next map" : "Let’s play!", () => { g++; if (g < groups.length) show(); else done(); }); }
+    };
+    [].forEach.call(stage.querySelectorAll("[data-p]"), b => { b.onclick = () => open(+b.dataset.p); });
+  }
+  show();
+}
 // highlight the quest's words inside a reading, so she meets them again in real sentences
 function readingHTML(d, words) {
   const found = [];
@@ -603,7 +698,7 @@ function readingHTML(d, words) {
   }).join("");
   return { html: paras, found };
 }
-function discovery() {
+function discovery(done) {
   const d = S.q.discover, c = CATS[d.cat] || CATS.didyouknow;
   const r = readingHTML(d, (S.q.words || []).map(w => w.w));
   S.ctx = "Reading a " + c.name + " discovery: " + d.title; S.now = d.title;
@@ -616,28 +711,34 @@ function discovery() {
   $("#dh").onclick = () => speak(d.text.join(" ") + " " + d.fact);
   $("#dgo").onclick = () => {
     const items = d.quiz.map(x => ({ q: x.q, opts: x.opts, ans: x.ans, why: x.why, hints: ["Read the discovery again. Tap Hear it on the last screen if you want to listen."], remind: "Think back to what you read." }));
-    quiz("Discovery check", items, "discover", () => { if (S.log.discover.first === items.length) badge("explorer"); go(2); });
+    quiz("Discovery check", items, "discover", () => { if (S.log.discover.first === items.length) badge("explorer"); done(); });
   };
 }
 
 /* ---------- 3. play ---------- */
 function play() {
+  const level2 = S.q.id > 30 && S.q.id <= EXTRA, words = S.q.kind === "words";
   const games = S.q.kind === "grammar" ? [gGaps, gSpot, gSayLines] : S.q.kind === "maths" ? [mDrag, mQuiz, mSpot, mCalc] : S.q.practice ? [gMean, gSilly, gSayWords] : [gDrag, gMean, gSilly, gSayWords];
+  if (words && S.q.gaps) games.splice(3, 0, gGaps);                       // Boss Quests from lesson 36: the chapter's grammar too
+  if (S.q.spell || (words && level2)) games.splice(games.length - 1, 0, gSpell);
+  if ((S.q.places || []).length) games.push(gPlaces);
   let i = 0;
   const nxt = () => { if (i >= games.length) { go(3); return; } const n = ++i; games[n - 1](nxt, n, games.length); };
   nxt();
 }
 
+// longer questions are easier to read in normal letters than in poster capitals
+const askHTML = q => "<h3" + (q.length > 80 ? ' class="longq"' : "") + ">" + esc(q) + "</h3>";
 function quiz(title, items, key, done) {
   S.log[key] = { first: 0, total: items.length, wrong: 0 };
   let q = 0;
   function show() {
     const it = items[q]; let tries = 0;
-    const order = shuffle(it.opts.map((t, i) => ({ t, i })));
+    const list = it.opts.map((t, i) => ({ t, i })), order = it.keep ? list : shuffle(list);
     S.now = it.q + (it.pre ? " " + it.pre.replace(/<[^>]+>/g, "") : "");
-    stage.innerHTML = '<div class="card"><div class="small">' + esc(title) + " · question " + (q + 1) + " of " + items.length + "</div><h3>" + esc(it.q) + "</h3>" +
-      (it.pre ? '<span class="sentq">' + it.pre + "</span>" : "") + '<div id="opts">' +
-      order.map((o, k) => '<button class="opt" data-i="' + o.i + '"><b>' + "ABC"[k] + "</b><span>" + esc(o.t) + "</span></button>").join("") + '</div></div><div class="actions" id="act"></div>';
+    stage.innerHTML = '<div class="card"><div class="small">' + esc(title) + " · question " + (q + 1) + " of " + items.length + "</div>" + askHTML(it.q) +
+      (it.pre ? '<span class="sentq">' + it.pre + "</span>" : "") + (it.html || "") + '<div id="opts">' +
+      order.map((o, k) => '<button class="opt" data-i="' + o.i + '"><b>' + "ABCDE"[k] + "</b><span>" + esc(o.t) + "</span></button>").join("") + '</div></div><div class="actions" id="act"></div>';
     say("Take your time. Tap Help me if you’d like a hint!", it.hints);
     [].forEach.call(stage.querySelectorAll(".opt"), b => { b.onclick = () => {
       if (b.disabled) return;
@@ -645,6 +746,7 @@ function quiz(title, items, key, done) {
         b.classList.add("ok");
         [].forEach.call(stage.querySelectorAll(".opt"), x => { x.disabled = true; });
         good();
+        if (it.review) S.reviewRes[it.review] = tries ? { right: 0, wrong: tries } : { right: 1, wrong: 0 };
         if (tries === 0) { S.log[key].first++; addStars(2); if (it.w) wr(it.w, true); } else addStars(1);
         say(it.why, []);
         nextBtn(q < items.length - 1 ? "Next" : "Continue", () => {
@@ -727,12 +829,27 @@ function gDrag(done, n, total) {
 }
 
 /* ---------- Money Maths games ---------- */
+// the small table, bar chart or tally that goes with a problem
+function figHTML(f) {
+  if (!f) return "";
+  if (f.type === "table") return '<div class="fig"><table><tr>' + f.head.map(h => "<th>" + esc(h) + "</th>").join("") + "</tr>" + f.rows.map(r => "<tr>" + r.map((c, i) => (i ? "<td" + (c === "?" ? ' class="miss"' : "") + ">" + esc(c) + "</td>" : "<th>" + esc(c) + "</th>")).join("") + "</tr>").join("") + "</table></div>";
+  if (f.type === "tally") {
+    let x = 6, g = "";
+    for (let i = 0; i < f.n; i++) { const k = i % 5; if (k < 4) { g += '<path d="M' + x + " 6V38" + '"/>'; x += 8; } else { g += '<path d="M' + (x - 36) + " 34L" + (x + 1) + ' 10"/>'; x += 12; } if (i % 25 === 24 && i < f.n - 1) { g += "|"; x = 6; } }
+    return '<div class="fig tallyfig" role="img" aria-label="Tally marks in bundles of five">' + g.split("|").map(t => '<svg viewBox="0 0 224 44">' + t + "</svg>").join("") + "</div>";
+  }
+  const top = Math.max.apply(null, f.vals), n = Math.ceil(top / f.step), H = 150, W = 300, x0 = 40, bw = (W - x0) / f.vals.length;
+  let g = "";
+  for (let i = 0; i <= n; i++) { const y = 10 + H - H * i / n; g += '<path class="grid" d="M' + x0 + " " + y + "H" + W + '"/><text class="ax" x="' + (x0 - 6) + '" y="' + (y + 4) + '" text-anchor="end">' + (i * f.step) + "</text>"; }
+  f.vals.forEach((v, i) => { const h = H * v / (n * f.step), x = x0 + bw * i; g += '<rect x="' + (x + bw * 0.18).toFixed(1) + '" y="' + (10 + H - h).toFixed(1) + '" width="' + (bw * 0.64).toFixed(1) + '" height="' + h.toFixed(1) + '"/><text x="' + (x + bw / 2).toFixed(1) + '" y="178" text-anchor="middle">' + esc(f.labels[i]) + "</text>"; });
+  return '<div class="fig barfig"><svg viewBox="0 0 304 186" role="img" aria-label="Bar chart">' + g + "</svg></div>";
+}
 function mProblems(ids) {
   const used = {}, out = [];
   ids.forEach(id => {
     let p, t = 0, a;
     do { p = M.gen(id, lvlOf(id)); a = M.fmt(p.ans, p.unit); t++; } while (t < 12 && used[a]);
-    used[a] = 1; out.push(Object.assign({ id, ansS: a }, p));
+    used[a] = 1; out.push(Object.assign({ id, ansS: a }, p));   // the sum makes sense on its own, so no table or chart is needed here
   });
   return out;
 }
@@ -746,7 +863,7 @@ function mQuiz(done, n, total) {
   S.ctx = "Game: picking the right answer to a business problem";
   const items = shuffle(S.q.skills).slice(0, 3).map(id => {
     const p = M.gen(id, lvlOf(id)), o = M.options(p);
-    return { q: p.q, opts: o.opts, ans: o.ans, why: "Yes! " + p.why, w: id, hints: p.hint, remind: p.hint[0] };
+    return { q: p.q, html: figHTML(p.fig), opts: o.opts, ans: o.ans, why: "Yes! " + p.why, w: id, hints: p.hint, remind: p.hint[0] };
   });
   quiz("Game " + n + " of " + total + " · Pick the answer", items, "mean", done);
 }
@@ -767,7 +884,7 @@ function mCalc(done, n, total) {
     const id = ids[i], p = M.gen(id, lvlOf(id)); let val = "", tries = 0, fin = false;
     if (lsGet("wq_debug") === "1") window.__wqAns = p.ans;
     const pre = p.unit === "₹" ? "₹ " : "", suf = p.unit === "%" ? " %" : (p.unit && p.unit !== "₹" ? " " + p.unit : "");
-    stage.innerHTML = '<div class="card"><div class="small">Game ' + n + " of " + total + " · Crunch the number · " + (i + 1) + " of " + ids.length + "</div><h3>" + esc(p.q) + '</h3><div class="answer" id="disp" aria-live="polite"></div><div class="pad" id="pad">' +
+    stage.innerHTML = '<div class="card"><div class="small">Game ' + n + " of " + total + " · Crunch the number · " + (i + 1) + " of " + ids.length + "</div>" + askHTML(p.q) + figHTML(p.fig) + '<div class="answer" id="disp" aria-live="polite"></div><div class="pad" id="pad">' +
       [7, 8, 9, 4, 5, 6, 1, 2, 3].map(d => '<button data-k="' + d + '">' + d + "</button>").join("") + '<button data-k="back" aria-label="Delete">⌫</button><button data-k="0">0</button><button class="go" data-k="ok" aria-label="Check">✓</button></div></div><div class="actions" id="act"></div>';
     S.now = p.q;
     say("Work it out, then tap the number in. Tap Help me if you’re stuck!", p.hint);
@@ -815,18 +932,92 @@ function gSilly(done, n, total) {
   }));
   quiz("Game " + n + " of " + total + " · Spot the silly one", items, "silly", done);
 }
+// the review box a grammar question belongs to (a Boss Quest question remembers the lesson it came from)
+const ruleOf = x => x.rule || (S.q.boss || S.q.practice ? undefined : "rule:" + S.q.id);
 function gGaps(done, n, total) {
   S.ctx = "Game: choosing the right word to fill each gap";
   const items = S.q.gaps.map(g => ({
-    q: "Fill the gap", pre: esc(g.s).replace("___", "<b>_____</b>"), opts: g.opts, ans: g.ans, why: g.why,
-    hints: [S.q.tip, "Read the sentence out loud with each choice. Which one sounds right?"], remind: S.q.tip
+    q: "Fill the gap", pre: esc(g.s).replace("___", "<b>_____</b>"), opts: g.opts, ans: g.ans, why: g.why, w: ruleOf(g),
+    hints: [g.tip || S.q.tip, "Read the sentence out loud with each choice. Which one sounds right?"], remind: g.tip || S.q.tip
   }));
   quiz("Game " + n + " of " + total + " · Fill the gap", items, "gaps", done);
 }
 function gSpot(done, n, total) {
   S.ctx = "Game: spotting the correct sentence";
-  const items = S.q.spot.map(s => ({ q: s.q, opts: s.opts, ans: s.ans, why: s.why, hints: [S.q.tip, "Read each choice out loud, one at a time."], remind: S.q.tip }));
+  const items = S.q.spot.map(s => ({ q: s.q, opts: s.opts, ans: s.ans, why: s.why, w: ruleOf(s), hints: [s.tip || S.q.tip, "Read each choice out loud, one at a time."], remind: s.tip || S.q.tip }));
   quiz("Game " + n + " of " + total + " · Spot the right one", items, "spot", done);
+}
+
+/* World Explorer questions: half about the capital or clue, half about finding the pin */
+function gPlaces(done, n, total) {
+  S.ctx = "Game: World Explorer, capitals and finding places on a map";
+  const P = shuffle(S.q.places), known = (APP.state.words || []).filter(w => w.type === "place");
+  const others = (p, key) => {                                            // wrong answers: from this lesson first, then from places she has met
+    const pool = shuffle(S.q.places.filter(x => x.unit !== p.unit)).map(x => ({ name: x.name, cap: x.cap || "" })).concat(shuffle(known).map(w => ({ name: w.label, cap: w.capital ? w.mean : "" })));
+    const out = [];
+    pool.forEach(x => { if (out.length < 2 && x[key] && x.name !== p.name && x[key] !== p[key] && !(p.cap && x.cap === p.cap) && out.indexOf(x[key]) < 0) out.push(x[key]); });
+    return out;
+  };
+  const items = P.map((p, i) => {
+    const same = P.filter(x => x.map === p.map), hint = p.cap ? "The capital of " + p.name + " is " + p.cap + "." : p.name + " is " + p.clue + ".";
+    if (i % 2 === 1 && same.length >= 3) {
+      const opts = same.map((x, k) => "Pin " + (k + 1));
+      return { q: "Which pin is " + p.name + "?", html: mapHTML(same), opts, ans: same.indexOf(p), keep: true, why: "Found it! " + p.note, w: p.unit, hints: ["Think back to the map you explored. Was it near the top or the bottom?", "Cross out the pins that you know."], remind: "Picture the map you explored. Which pin was it?" };
+    }
+    if (p.cap) {
+      const caps = others(p, "cap");
+      if (caps.length === 2 && i % 4 === 0) return { q: "What is the capital of " + p.name + "?", opts: [p.cap].concat(caps), ans: 0, why: "Yes! " + hint, w: p.unit, hints: ["Say each one out loud after the name. Which one sounds right?", p.note], remind: p.note };
+    }
+    const names = others(p, "name");
+    return { q: p.cap ? "Which place has the capital " + p.cap + "?" : "Which of these is " + p.clue + "?", opts: [p.name].concat(names), ans: 0, why: "Yes! " + hint, w: p.unit, hints: ["Cross out the ones you’re sure about.", "Which one did you explore most recently?"], remind: "Think back to the pins you tapped." };
+  });
+  quiz("Game " + n + " of " + total + " · World Explorer", items, "places", () => { if (S.log.places.first === items.length) badge("mapper"); done(); });
+}
+
+/* Spelling: hear the word, then tap its letters in order */
+function gSpell(done, n, total) {
+  S.ctx = "Game: spelling words with letter tiles";
+  let list;
+  if (S.q.spell) {
+    const mine = (APP.state.words || []).filter(w => w.type === "word" && w.w.length > 4 && w.w.length < 13).sort((a, b) => a.box - b.box || b.wrong - a.wrong).slice(0, 12);
+    list = shuffle(mine).slice(0, 6);
+  } else list = shuffle(S.q.words).slice(0, 2).map(w => ({ w: w.w, mean: w.mean, emoji: w.emoji, say: w.say }));
+  if (!list.length) { done(); return; }
+  S.log.spell = { first: 0, total: list.length, wrong: 0 };
+  let k = 0;
+  function show() {
+    const x = list[k], tiles = shuffle(x.w.split("").map((c, i) => ({ c, i }))); let ans = [], tries = 0, fin = false;
+    if (tiles.map(t => t.c).join("") === x.w) tiles.reverse();
+    stage.innerHTML = '<div class="card center"><div class="small">Game ' + n + " of " + total + " · Spell it · " + (k + 1) + " of " + list.length + '</div><div class="scene" aria-hidden="true">' + esc(x.emoji || "🐝") + '</div><p class="story">' + esc(x.mean) + '</p><div class="row"><button class="btn alt" id="ls">Hear the word</button></div>' +
+      '<div class="letters" id="ans" aria-live="polite"></div><div class="letters bank2" id="pool"></div><div class="row"><button class="mini" id="undo">Take back</button></div></div><div class="actions" id="act"></div>';
+    S.now = "Spelling a word that means: " + x.mean;
+    say("Listen to the word, then tap its letters in order.", ["It has " + x.w.length + " letters and starts with “" + x.w[0].toUpperCase() + "”.", x.say ? "Say it in parts: " + x.say + "." : "Say it slowly, one part at a time.", "It ends with “" + x.w.slice(-3) + "”."]);
+    speak(x.w, 0.7);
+    $("#ls").onclick = () => speak(x.w, 0.6, true);
+    const next = () => nextBtn(k < list.length - 1 ? "Next word" : "Continue", () => { k++; if (k < list.length) show(); else { if (S.log.spell.first === list.length) badge("speller"); done(); } });
+    function draw() {
+      $("#ans").innerHTML = x.w.split("").map((c, i) => '<span class="' + (ans[i] ? "on" : "") + '">' + (ans[i] ? esc(ans[i].c) : "") + "</span>").join("");
+      $("#pool").innerHTML = tiles.map(t => '<button data-i="' + t.i + '"' + (ans.indexOf(t) > -1 || fin ? " disabled" : "") + ">" + esc(t.c) + "</button>").join("");
+      $("#undo").disabled = fin || !ans.length;
+      [].forEach.call($("#pool").querySelectorAll("button"), b => { b.onclick = () => { ans.push(tiles.filter(t => t.i === +b.dataset.i)[0]); if (ans.length === x.w.length) check(); draw(); }; });
+    }
+    function check() {
+      if (ans.map(t => t.c).join("") === x.w) {
+        fin = true; good(); burst(); $("#ans").classList.add("good");
+        if (tries === 0) { S.log.spell.first++; addStars(2); wr(x.w, true); } else addStars(1);
+        say("Yes! " + x.w.toUpperCase().split("").join("-") + ". Perfect.", []); next();
+        return;
+      }
+      tries++; S.wrong++; S.log.spell.wrong++; wr(x.w, false); oops(); shake($("#ans"));
+      let keep = 0; while (ans[keep].c === x.w[keep]) keep++;               // keep the part that is right
+      ans = ans.slice(0, keep);
+      if (tries >= 3) { fin = true; ans = []; x.w.split("").forEach(c => { ans.push(tiles.filter(t => t.c === c && ans.indexOf(t) < 0)[0]); }); say("Here it is: " + x.w + ". You’ll get another go another day.", []); next(); }
+      else say(keep ? "The first " + (keep === 1 ? "letter is" : keep + " letters are") + " right! What comes next?" : "Hmm, listen once more. Which letter does it start with?");
+    }
+    $("#undo").onclick = () => { ans.pop(); draw(); };
+    draw();
+  }
+  show();
 }
 
 function sayGame(n, total, targets, done, isWords) {
@@ -873,7 +1064,7 @@ function gSayLines(done, n, total) {
 /* ---------- 4. create ---------- */
 function create() {
   S.ctx = S.q.kind === "grammar" ? "Building sentences from scrambled words" : S.q.kind === "maths" ? "A shop challenge" : "Making a silly sentence of her own";
-  if (S.q.kind === "grammar") unscramble(S.q.build, () => nextBtn("Finish the quest", () => go(4)));
+  if (S.q.kind === "grammar") unscramble(S.q.build, S.q.compose ? compose : () => nextBtn("Finish the quest", () => go(4)));
   else if (S.q.kind === "maths") createMaths();
   else createWords();
 }
@@ -915,14 +1106,64 @@ function createWords() {
   };
 }
 
+/* Write your own piece: one choice for each line. Nothing is right or wrong here. */
+function compose() {
+  const c = S.q.compose, poem = S.q.label === "Poetry", pick = c.steps.map(() => null); let made = false;
+  S.ctx = "Writing her own piece: " + c.title; S.now = c.title; window.scrollTo(0, 0);
+  stage.innerHTML = '<div class="card"><div class="small">' + esc(c.emoji) + " Make it yours</div><h3>" + esc(c.title) + '</h3><p class="tiny">' + esc(c.how) + "</p>" +
+    c.steps.map((st, i) => '<div class="lbl">' + (i + 1) + ". " + esc(st.label) + '</div><div class="chips col" data-s="' + i + '">' + st.opts.map((o, k) => '<button class="chip pick" data-k="' + k + '">' + esc(o) + "</button>").join("") + "</div>").join("") +
+    '<div class="preview pre" id="pv">Your piece will appear here.</div><div class="row"><button class="btn alt" id="rd" disabled>Read it aloud</button><button class="btn" id="ok" disabled>I love it!</button></div></div><div class="actions" id="act"></div>';
+  say("Now you’re the writer! Pick the lines you like best. There are no wrong answers.", ["Read it from the top each time you add a line.", "Does it all go together? You can change any line."]);
+  const text = () => c.steps.map((st, i) => (pick[i] == null ? null : st.opts[pick[i]])).filter(Boolean).join("\n");
+  [].forEach.call(stage.querySelectorAll(".chips"), box => { [].forEach.call(box.querySelectorAll(".chip"), b => { b.onclick = () => {
+    [].forEach.call(box.querySelectorAll(".chip"), x => x.classList.remove("sel")); b.classList.add("sel"); pick[+box.dataset.s] = +b.dataset.k;
+    $("#pv").textContent = text(); $("#rd").disabled = $("#ok").disabled = pick.some(p => p == null);
+  }; }); });
+  $("#rd").onclick = () => speak(text());
+  $("#ok").onclick = () => {
+    const t = text();
+    S.created = S.created.filter(x => x.word !== "my writing").concat({ word: "my writing", text: t });     // keep the newest version
+    if (!made) { made = true; addStars(3); badge("writer"); burst(); say(poem ? "What a poem! Now read it aloud, like you’re on a stage." : "That is really good writing. Read it aloud and hear how it sounds!", []); nextBtn("Finish the quest", () => go(4)); }
+    else say("Even better! Change more, or finish the quest.");
+  };
+}
+
 function shopDone(text, stars, msg) {
   S.created.push({ word: "shop", text });
   addStars(stars); badge("shopkeeper"); burst(); say(msg, []);
   nextBtn("Finish the quest", () => go(4));
 }
+// A few days in business, with one money choice each day
+function createDays(c) {
+  const inr = M.inr, signed = d => (d < 0 ? "−" + inr(-d) : "+" + inr(d)); let i = 0, money = c.start, bestPicks = 0;
+  const best = c.start + c.days.reduce((s, d) => s + Math.max.apply(null, d.opts.map(o => o.d)), 0);
+  function show() {
+    const d = c.days[i], order = shuffle(d.opts), top = Math.max.apply(null, d.opts.map(o => o.d));
+    S.now = d.t;
+    stage.innerHTML = '<div class="card"><div class="small">Shop challenge · choice ' + (i + 1) + " of " + c.days.length + "</div>" + (i ? "" : '<p class="tiny">' + esc(c.prompt) + "</p>") + '<div class="totalbar" id="tot">Your money: ' + inr(money) + '</div><p class="story">' + esc(d.t) + '</p><div id="opts">' +
+      order.map((o, k) => '<button class="opt" data-k="' + k + '"><b>' + "ABC"[k] + "</b><span>" + esc(o.n) + "</span></button>").join("") + '</div><div class="preview" id="pv" hidden></div></div><div class="actions" id="act"></div>';
+    say(i ? "What will you do this time?" : "Work each choice out before you tap. What leaves you with the most money?", ["Work out what each choice does to your money.", "Write both sums down and compare them."]);
+    [].forEach.call(stage.querySelectorAll(".opt"), b => { b.onclick = () => {
+      const o = order[+b.dataset.k], other = order.filter(x => x !== o)[0], isBest = o.d === top;
+      [].forEach.call(stage.querySelectorAll(".opt"), x => { x.disabled = true; }); b.classList.add(isBest ? "ok" : "sel2");
+      money += o.d; if (isBest) { bestPicks++; good(); }
+      $("#tot").textContent = "Your money: " + inr(money) + (o.d ? " (" + signed(o.d) + ")" : "");
+      $("#pv").hidden = false; $("#pv").innerHTML = esc(o.t) + (isBest ? "" : '<br><span class="small">The other way: ' + esc(other.t) + "</span>");
+      say(isBest ? "Smart choice! " + o.t : "Good to know! " + o.t, []);
+      if (i < c.days.length - 1) nextBtn("Next", () => { i++; show(); });
+      else nextBtn("See how you did", () => {
+        const text = "Made " + bestPicks + " of " + c.days.length + " best choices and ended with " + inr(money);
+        stage.innerHTML = '<div class="card center"><div class="small">Shop challenge</div><div class="scene" aria-hidden="true">' + esc(S.q.emoji) + "</div><h3>You ended with " + inr(money) + '</h3><p class="tiny">You started with ' + inr(c.start) + ". The best anyone could do is " + inr(best) + '.</p></div><div class="actions" id="act"></div>';
+        shopDone(text, bestPicks === c.days.length ? 3 : bestPicks * 2 >= c.days.length ? 2 : 1, bestPicks === c.days.length ? "Every choice was the best one. What a boss!" : "You made " + bestPicks + " of " + c.days.length + " best choices. Every shopkeeper learns by trying!");
+      });
+    }; });
+  }
+  show();
+}
 function createMaths() {
   const c = S.q.create, inr = M.inr;
   S.now = c.prompt;
+  if (c.type === "days") { createDays(c); return; }
   if (c.type === "budget") {
     let basket = [];
     stage.innerHTML = '<div class="card"><div class="small">Shop challenge</div><h3>Fill the basket</h3><p class="tiny">' + esc(c.prompt) + '</p><div class="shopgrid" id="items">' +
@@ -1037,7 +1278,7 @@ async function report() {
   clearInterval(S.timer); tick();
   S.ctx = "Quest report";
   stage.innerHTML = '<div class="card center"><div class="medal">⏳</div><p>Saving your quest…</p></div>';
-  const payload = { sid: S.sid, subject: S.subject, practice: !!S.q.practice, quest: S.q.id, today: today(), replay: S.replay, seconds: S.elapsed, stars: S.stars, hints: S.hints, wrong: S.wrong,
+  const payload = { v: 2, sid: S.sid, subject: S.subject, practice: !!S.q.practice, quest: S.q.id, today: today(), replay: S.replay, seconds: S.elapsed, stars: S.stars, hints: S.hints, wrong: S.wrong,
                     badges: S.badges, ratings: S.rate, log: S.log, created: S.created, wordRes: S.wordRes, reviewRes: S.reviewRes };
   let res = null, synced = true;
   try { res = await api("/api/session", { method: "POST", body: JSON.stringify(payload) }); }
@@ -1052,11 +1293,16 @@ async function report() {
   const med = { bronze: "🥉", silver: "🥈", gold: "🥇" };
   const RATE = maths
     ? [["warm", "Quick-sums warm-up"], ["meet", "Learning the skills"], ["play", "The games"], ["create", "My shop challenge"]]
-    : [["warm", "Warm-up match"], ["meet", S.q.kind === "grammar" ? "Learning the rules" : "Story cards"], ["play", "The games"], ["create", S.q.kind === "grammar" ? "Building sentences" : "Making my own sentence"]];
+    : [["warm", "Warm-up match"], ["meet", S.q.kind === "grammar" ? "Learning the rules" : "Story cards"], ["play", "The games"], ["create", S.q.compose ? "Writing my own piece" : S.q.kind === "grammar" ? "Building sentences" : "Making my own sentence"]];
   const EM = [["😍", "Loved it"], ["🙂", "It was okay"], ["😴", "Boring"]];
   const words = S.q.kind === "words" ? S.q.words.map(x => ({ id: x.w, emoji: x.emoji, label: x.w, mean: x.mean }))
     : maths ? S.q.units.map(u => ({ id: u.id, emoji: u.emoji, label: u.name, mean: u.mean })) : [];
   const changed = res ? res.changed : [];
+  const places = (S.q.places || []);
+  const other = maths ? "english" : "maths", ovs = st.overview || {};
+  const second = ovs[S.subject] && ovs[S.subject].level2 && ovs[other] && !ovs[other].playedToday
+    ? '<p class="tiny">Feeling fresh? ' + META[other].name + " has your second quest for today. Tomorrow is fine too.</p>" : "";
+  const isWriting = !maths && S.created.length && S.created[S.created.length - 1].word === "my writing";
 
   stage.innerHTML =
     '<div class="card hero"><div class="medal">' + esc(qb.icon) + '</div><h2>' + (prac ? "Practice complete!" : "Quest complete!") + '</h2><p>' + (prac ? "Those tricky ones are getting stronger." + (newB.indexOf("practice") > -1 ? " You earned the <b>Practice Pro</b> badge." : "") : "You earned the <b>" + esc(qb.name) + "</b> badge.") + '</p>' +
@@ -1070,11 +1316,12 @@ async function report() {
       return '<div class="vcard ' + (c ? c.medal : "bronze") + '"><b>' + esc(x.emoji) + " " + esc(x.label) + "</b><span>" + esc(x.mean) + "</span><span>" + (c ? med[c.medal] + (c.isNew ? " · new in your vault" : "") + (maths && c.lvl ? " · Level " + c.lvl : "") : "🥉") + "</span></div>";
     }).join("") + '</div><p class="tiny" style="margin-top:10px">These ' + (maths ? "skills" : "words") + ' will come back in your warm-ups. Get them right to turn them silver and gold!</p></div>'
       : '<div class="card"><h3>Today you learned</h3><p>' + esc(S.q.rules.map(r => r.t).join(" · ")) + "</p></div>") +
-    (S.created.length ? '<div class="card"><h3>' + (maths ? "Your shop result" : "Your sentence") + '</h3><p class="story">' + esc(S.created[S.created.length - 1].text) + '</p><button class="btn alt" id="hs">Hear it</button></div>' : "") +
+    (places.length ? '<div class="card"><h3>🧭 Places you explored</h3><div class="shelf">' + places.map(p => { const c = changed.filter(z => z.w === p.unit)[0]; return "<span>" + (c ? med[c.medal] + " " : "") + esc(p.name) + "</span>"; }).join("") + '</div><p class="tiny" style="margin-top:10px">They will come back in your warm-ups too.</p></div>' : "") +
+    (S.created.length ? '<div class="card"><h3>' + (maths ? "Your shop result" : isWriting ? "Your writing" : "Your sentence") + '</h3><p class="story pre">' + esc(S.created[S.created.length - 1].text) + '</p><button class="btn alt" id="hs">Hear it</button></div>' : "") +
     '<div class="card"><p>' + esc(st.rank.icon) + " <b>" + esc(st.rank.title) + "</b>" + (st.rank.next ? " · " + st.rank.next.need + " more badge" + (st.rank.next.need > 1 ? "s" : "") + " to become a " + esc(st.rank.next.title) : "") + "</p></div>" +
     '<div class="card"><h3>How was it, ' + esc(st.name) + '?</h3>' +
     RATE.map(r => '<div class="rate"><span>' + esc(r[1]) + '</span><div data-k="' + r[0] + '">' + EM.map(e => '<button data-e="' + e[0] + '" aria-label="' + e[1] + '">' + e[0] + "</button>").join("") + "</div></div>").join("") + "</div>" +
-    '<div class="actions"><button class="btn alt" id="bk">Menu</button>' + (st.next && st.next.id !== S.q.id ? '<button class="btn" id="nq">Next lesson</button>' : "") + "</div>";
+    second + '<div class="actions"><button class="btn alt" id="bk">Menu</button>' + (st.next && st.next.id !== S.q.id ? '<button class="btn" id="nq">Next lesson</button>' : "") + "</div>";
 
   const hs = $("#hs"); if (hs) hs.onclick = () => speak(S.created[S.created.length - 1].text);
   [].forEach.call(stage.querySelectorAll(".rate div"), d => {

@@ -68,8 +68,12 @@ function unitMeta(st, s) {
   }
   const idx = C.wordIndex(C.all(st)), o = {};
   Object.keys(idx).forEach(w => { o[w] = { label: w, mean: idx[w].mean, emoji: idx[w].emoji, say: idx[w].say }; });
+  Object.keys(C.placeIndex).forEach(k => { const p = C.placeIndex[k]; o[k] = { label: p.name, mean: p.mean, emoji: p.emoji, say: "", note: p.note, capital: !!p.cap }; });
+  C.all(st).forEach(q => { if (q.kind === "grammar") o["rule:" + q.id] = { label: q.title, mean: (q.rules || []).map(r => r.t).join(" · "), emoji: q.emoji, say: "" }; });
   return o;
 }
+// English review boxes hold three kinds of things: words, places ("place:kerala") and grammar lessons ("rule:9"). Maths holds skills.
+const typeOf = (k, sb) => (sb === "maths" ? "skill" : k.startsWith("place:") ? "place" : k.startsWith("rule:") ? "rule" : "word");
 
 function validDate(s) {
   if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
@@ -121,9 +125,13 @@ const SKILL = {
   shopkeeper: { icon: "🛍️", name: "Shopkeeper",     desc: "Finish a shop challenge" },
   ace:     { icon: "💎", name: "Perfect Quest",    desc: "Finish a quest with no wrong answers" },
   practice:{ icon: "💪", name: "Practice Pro",     desc: "Finish a practice quest on your tricky ones" },
+  speller: { icon: "🐝", name: "Super Speller",    desc: "Spell every word right first try in a spelling round" },
+  writer:  { icon: "🖋️", name: "Young Writer",     desc: "Write a letter, an opinion or a poem of your own" },
+  mapper:  { icon: "🗺️", name: "Map Reader",       desc: "Get every World Explorer question right first try" },
+  level2:  { icon: "🚀", name: "Level 2",          desc: "Finish your first lesson after lesson 30" },
   explorer:{ icon: "🔭", name: "Curious Explorer", desc: "Answer both discovery questions right first try" }
 };
-const SKILL_FOR = { english: ["warm", "drag", "eyes", "sound", "story", "builder", "ace", "practice", "explorer"], maths: ["warm", "drag", "eyes", "calc", "shopkeeper", "ace", "practice"] };
+const SKILL_FOR = { english: ["warm", "drag", "eyes", "sound", "story", "builder", "ace", "practice", "explorer", "speller", "writer", "mapper", "level2"], maths: ["warm", "drag", "eyes", "calc", "shopkeeper", "ace", "practice", "level2"] };
 const STREAKS = {
   streak3:  { icon: "🔥", name: "3-Day Streak",  desc: "Play 3 days in a row" },
   streak7:  { icon: "⚡", name: "7-Day Streak",  desc: "Play 7 days in a row" },
@@ -135,6 +143,10 @@ const VAULT = {
     words10:  { icon: "📚", name: "10 Words",      desc: "Collect 10 words in your vault" },
     words25:  { icon: "📖", name: "25 Words",      desc: "Collect 25 words in your vault" },
     words50:  { icon: "🏛️", name: "50 Words",      desc: "Collect 50 words in your vault" },
+    words75:  { icon: "🗼", name: "75 Words",      desc: "Collect 75 words in your vault" },
+    places12: { icon: "📍", name: "12 Places",     desc: "Explore 12 places on the map" },
+    places36: { icon: "🇮🇳", name: "36 Places",     desc: "Explore 36 places on the map" },
+    places100:{ icon: "🌐", name: "100 Places",    desc: "Explore 100 places on the map" },
     disc3:    { icon: "📖", name: "3 Discoveries", desc: "Find 3 discoveries in your Discovery Book" },
     disc7:    { icon: "🌍", name: "7 Discoveries", desc: "Find 7 discoveries in your Discovery Book" },
     gold1:    { icon: "🥇", name: "First Gold Word", desc: "Master a word so well it turns gold" }
@@ -143,6 +155,7 @@ const VAULT = {
     skills8:  { icon: "🧮", name: "8 Money Skills",  desc: "Learn 8 Money Maths skills" },
     skills25: { icon: "💼", name: "25 Money Skills", desc: "Learn 25 Money Maths skills" },
     skills50: { icon: "🏦", name: "50 Money Skills", desc: "Learn 50 Money Maths skills" },
+    skills100:{ icon: "🚀", name: "100 Money Skills", desc: "Learn 100 Money Maths skills" },
     skillsAll:{ icon: "🏆", name: "Every Money Skill", desc: "Learn every Money Maths skill" },
     gold1:    { icon: "🥇", name: "First Gold Skill", desc: "Master a skill so well it turns gold" }
   }
@@ -160,14 +173,18 @@ const RANKS = {
     { at: 5,  icon: "🧭", title: "Word Ranger" },
     { at: 12, icon: "🧙", title: "Word Wizard" },
     { at: 20, icon: "🏆", title: "Word Champion" },
-    { at: 30, icon: "👑", title: "Word Legend" }
+    { at: 30, icon: "👑", title: "Word Legend" },
+    { at: 45, icon: "🌍", title: "World Explorer" },
+    { at: 60, icon: "🎭", title: "Star Storyteller" }
   ],
   maths: [
     { at: 0,  icon: "🐷", title: "Coin Collector" },
     { at: 4,  icon: "🛍️", title: "Shopkeeper" },
     { at: 9,  icon: "📦", title: "Trader" },
     { at: 15, icon: "💼", title: "Manager" },
-    { at: 22, icon: "🏢", title: "Business Boss" }
+    { at: 22, icon: "🏢", title: "Business Boss" },
+    { at: 38, icon: "🌳", title: "Money Grower" },
+    { at: 55, icon: "🏆", title: "Money Master" }
   ]
 };
 function rankFor(n, sb) {
@@ -210,6 +227,9 @@ function overview(st, today) {
     const done = doneSet(st, sb);
     out[sb] = {
       next: next && { id: next.id, title: next.title, kind: next.kind, emoji: next.emoji },
+      // Level 2 (from lesson 31) is made for two short sessions a day, one in each subject. Only a suggestion: skipping one costs nothing.
+      level2: !!(next && PLAN.isLevel2(next.id)) || qs.some(q => PLAN.isLevel2(q.id) && done.has(q.id)),
+      playedToday: st.completed.some(c => c.date === today && recSubj(c) === sb),
       total: qs.length, done: done.size,
       due: Object.values(units).filter(v => v.due <= today).length,
       units: Object.keys(units).length,
@@ -223,6 +243,7 @@ function overview(st, today) {
 const GAMES = {
   words: ["Match the twins", "Drag the word", "Meaning quiz", "Silly sentence check", "Say the word", "Make your own sentence"],
   grammar: ["Fill the gap", "Spot the mistake", "Read it aloud", "Unscramble sentences"],
+  extra: { passage: "Read and find the clues", places: "World Explorer map", spell: "Spelling tiles", compose: "Write your own piece" },
   maths: ["Quick-sums match", "Drag the answer", "Quiz", "Spot the slip", "Type the answer", "Shop challenge"]
 };
 function lessonInfo(st, sb, q, done, plays) {
@@ -241,7 +262,9 @@ function lessonInfo(st, sb, q, done, plays) {
   return {
     id: q.id, title: q.title, kind, emoji: q.emoji, chapter: PLAN.chapterOf(q.id), boss: !!q.boss,
     done: done.has(q.id), times: p.times, best: p.best,
-    intro: q.intro || "", learn, games: GAMES[gk] || [],
+    label: q.label || "", level2: PLAN.isLevel2(q.id),
+    intro: q.intro || "", learn, games: (GAMES[gk] || []).concat(sb === "english" ? Object.keys(GAMES.extra).filter(k => q[k] || (k === "places" && q.boss && PLAN.isLevel2(q.id))).map(k => GAMES.extra[k]) : []),
+    places: (q.places || []).map(p => p.name),
     discover: q.discover ? { cat: q.discover.cat, title: q.discover.title, emoji: q.discover.emoji, place: q.discover.place || "" } : null
   };
 }
@@ -252,12 +275,17 @@ function publicState(st, today, sb) {
   const o = bag(st, sb);
   const done = doneSet(st, sb);
   const words = Object.entries(unitsOf(st, sb)).map(([w, v]) => ({
-    w, label: (meta[w] && meta[w].label) || w, box: v.box, lvl: v.lvl || 1, medal: medal(v.box), due: v.due, isDue: v.due <= today,
-    seen: v.seen, right: v.right, wrong: v.wrong,
+    w, type: typeOf(w, sb), label: (meta[w] && meta[w].label) || w, box: v.box, lvl: v.lvl || 1, medal: medal(v.box), due: v.due, isDue: v.due <= today,
+    note: meta[w] && meta[w].note, capital: meta[w] && meta[w].capital, seen: v.seen, right: v.right, wrong: v.wrong,
     mean: meta[w] && meta[w].mean, say: meta[w] && meta[w].say, emoji: meta[w] && meta[w].emoji
   }));
-  const dueWords = words.filter(w => w.isDue && w.mean).sort((a, b) => (a.due < b.due ? -1 : 1)).slice(0, 8);
   const next = nextOf(st, sb);
+  const dueNow = words.filter(w => w.isDue && w.mean).sort((a, b) => (a.due < b.due ? -1 : 1));
+  const dueUse = sb === "english" ? useReview(st, dueNow, next) : [];
+  const inUse = new Set(dueUse.map(x => x.unit));
+  const dueWords = dueNow.filter(w => (w.type === "word" || w.type === "skill") && !inUse.has(w.w)).slice(0, 8);
+  const seenMean = new Set();                                // two places can share a capital, so never show both in one match
+  const duePlaces = dueNow.filter(w => w.type === "place" && !seenMean.has(w.mean) && seenMean.add(w.mean)).slice(0, 5);
   const plays = {};
   st.completed.forEach(c => { if (recSubj(c) !== sb || c.practice) return; const p = plays[c.quest] = plays[c.quest] || { times: 0, best: 0 }; p.times++; p.best = Math.max(p.best, c.stars || 0); });
   const used = (st.coach.counts && st.coach.counts[today]) || 0;
@@ -280,12 +308,35 @@ function publicState(st, today, sb) {
     quests: quests.map(q => lessonInfo(st, sb, q, done, plays)),
     next: next && { id: next.id, title: next.title, kind: next.kind, emoji: next.emoji },
     currentQuest: o.currentQuest,
-    words, dueWords,
-    practice: (() => { const p = buildPractice(st, sb); return p ? { available: true, count: shakyOf(unitsOf(st, sb)).length, labels: sb === "maths" ? p.skills.map(id => M.SKILLS[id].name) : p.words.map(w => w.w) } : { available: false, count: 0, labels: [] }; })(),
+    words, dueWords, duePlaces, dueUse,
+    practice: (() => { const p = buildPractice(st, sb); return p ? { available: true, count: shakyOf(unitsOf(st, sb), sb).length, labels: sb === "maths" ? p.skills.map(id => M.SKILLS[id].name) : p.words.map(w => w.w).concat((p.places || []).map(x => x.name)) } : { available: false, count: 0, labels: [] }; })(),
     overview: overview(st, today),
     sessionsToday: st.completed.filter(c => c.date === today && recSubj(c) === sb).length,
     coach: { enabled: AI.enabled(), left: Math.max(0, COACH_LIMIT - used) }
   };
+}
+
+// "Use it" review: instead of matching a meaning, she fills a gap. Up to 2 due grammar lessons (any lesson she has done),
+// and from lesson 31 up to 2 due words as well.
+function useReview(st, due, next) {
+  const quests = C.all(st), out = [];
+  due.filter(w => w.type === "rule").slice(0, 2).forEach(w => {
+    const q = quests.find(x => "rule:" + x.id === w.w);
+    if (!q || !(q.gaps || []).length) return;
+    const g = shuf(q.gaps)[0];
+    out.push({ unit: w.w, s: g.s, opts: g.opts, ans: g.ans, why: g.why, hint: q.tip });
+  });
+  if (next ? PLAN.isLevel2(next.id) : true) {
+    const own = new Set(((next && next.words) || []).map(w => w.w));
+    due.filter(w => w.type === "word" && !own.has(w.w)).slice(0, 2).forEach(w => {
+      const q = quests.find(x => x.kind === "words" && x.words.some(y => y.w === w.w));
+      if (!q) return;
+      const me = q.words.find(y => y.w === w.w);
+      const opts = shuf([w.w].concat(shuf(q.words.filter(y => y.w !== w.w)).slice(0, 2).map(y => y.w)));
+      out.push({ unit: w.w, s: me.gap, opts, ans: opts.indexOf(w.w), why: "Yes! “" + w.w + "” means " + me.mean + ".", hint: "Read it with each word. Which one makes sense?" });
+    });
+  }
+  return out;
 }
 
 /* ---------- routes ---------- */
@@ -306,11 +357,12 @@ app.get("/api/quest/:id", wrap(async (req, res) => {
 
 // Review boxes decide WHEN a word or skill comes back. For maths skills, "lvl" (1-3) decides how hard the numbers are:
 // two clean days in a row move it up, a really shaky day moves it down. Both only move once per day, so replays can't farm them.
+// Skills from lesson 31 on start at level 2.
 function applyWord(map, w, r, today, changed) {
   const right = num(r && r.right, 50), wrong = num(r && r.wrong, 50);
   let rec = map[w];
   const isNew = !rec;
-  if (isNew) rec = map[w] = { box: wrong === 0 ? 2 : 1, lvl: 1, ok: wrong === 0 && right > 0 ? 1 : 0, due: "", seen: 0, right: 0, wrong: 0, first: today, last: "" };
+  if (isNew) rec = map[w] = { box: wrong === 0 ? 2 : 1, lvl: (M.SKILLS[w] && M.SKILLS[w].lvl0) || 1, ok: wrong === 0 && right > 0 ? 1 : 0, due: "", seen: 0, right: 0, wrong: 0, first: today, last: "" };
   else if (rec.last !== today) {
     if (wrong === 0 && right > 0) rec.box = Math.min(5, rec.box + 1);
     else if (wrong >= 2) rec.box = 1;
@@ -334,28 +386,47 @@ function resolveBoss(st, sb, q) {
   const part = questsOf(st, sb).filter(x => !x.boss && x.id < q.id && PLAN.chapterOf(x.id) === q.chapter);
   if (!part.length) return q;
   const last = part[part.length - 1];
+  // From lesson 36 a Boss Quest also brings back one weak word or skill from an earlier chapter.
+  const mixIn = (own, earlier) => {
+    const old = PLAN.isLevel2(q.id) ? shuf(earlier).filter(id => units[id].box <= 3).sort((a, b) => weak(a) - weak(b)).slice(0, 1) : [];
+    return own.slice(0, 4 - old.length).concat(old);
+  };
+  // ... and four places: the weakest of its chapter, or of the whole world in the last one.
+  const extra = {};
+  if (sb === "english" && PLAN.isLevel2(q.id)) {
+    const from = q.id === PLAN.LESSONS ? questsOf(st, sb) : part;
+    extra.places = shuf([].concat(...from.map(x => x.places || []))).sort((a, b) => weak(a.unit) - weak(b.unit)).slice(0, 4);
+  }
+  // each gap and each "spot" question remembers the grammar lesson it came from, so that lesson's review box moves
+  const tag = (x, k) => (x[k] || []).map(g => Object.assign({ rule: "rule:" + x.id, tip: x.tip }, g));
   if (sb === "maths") {
     const ids = [...new Set([].concat(...part.map(x => x.skills || [])))];
-    const skills = shuf(ids).sort((a, b) => weak(a) - weak(b)).slice(0, 4);
-    return M.withUnits(Object.assign({}, q, { kind: "maths", skills, warm: last.warm, create: last.create, theme: "Money Maths" }));
+    const skills = mixIn(shuf(ids).sort((a, b) => weak(a) - weak(b)), Object.keys(units).filter(id => M.SKILLS[id] && !ids.includes(id)));
+    return M.withUnits(Object.assign({}, q, { kind: "maths", skills, warm: last.warm, create: q.create || last.create, theme: "Money Maths" }));
   }
   if (q.bossKind === "grammar") {
     const g = part.filter(x => x.kind === "grammar");
-    const gaps = shuf([].concat(...g.map(x => x.gaps))).slice(0, 4), spot = shuf([].concat(...g.map(x => x.spot))).slice(0, 2);
-    return Object.assign({}, q, { kind: "grammar", theme: "Grammar Quest", tip: "Take your time. Think about the little rule behind each answer.",
+    const gaps = shuf([].concat(...g.map(x => tag(x, "gaps")))).slice(0, 4), spot = shuf([].concat(...g.map(x => tag(x, "spot")))).slice(0, 2);
+    return Object.assign({}, q, extra, { kind: "grammar", theme: "Grammar Quest", tip: "Take your time. Think about the little rule behind each answer.",
       rules: g.map(x => x.rules[0]).slice(0, 4), gaps, spot, build: shuf([].concat(...g.map(x => x.build))).slice(0, 2), say: shuf([].concat(...g.map(x => x.say))).slice(0, 2), warm: last.warm });
   }
-  const all = [].concat(...part.filter(x => x.kind === "words").map(x => x.words));
-  const words = shuf(all).sort((a, b) => weak(a.w) - weak(b.w)).slice(0, 4);
-  return Object.assign({}, q, { kind: "words", theme: "Word Quest", words, say: [0, 1], warm: last.warm });
+  const wordsIn = list => [].concat(...list.filter(x => x.kind === "words").map(x => x.words));
+  const own = wordsIn(part), before = wordsIn(questsOf(st, sb).filter(x => !x.boss && x.id < part[0].id));
+  const pickW = mixIn(shuf(own.map(w => w.w)).sort((a, b) => weak(a) - weak(b)), before.map(w => w.w).filter(w => units[w]));
+  const words = pickW.map(k => own.concat(before).find(w => w.w === k));
+  if (PLAN.isLevel2(q.id)) { const gg = shuf([].concat(...part.filter(x => x.kind === "grammar").map(x => tag(x, "gaps")))).slice(0, 3); if (gg.length) extra.gaps = gg; }
+  return Object.assign({}, q, extra, { kind: "words", theme: "Word Quest", words, say: [0, 1], warm: last.warm });
 }
 const bossTier = (wrong, hints) => (wrong <= 1 && hints <= 1 ? "gold" : wrong <= 4 ? "silver" : "bronze");
 
 /* ---------- practice quest: a short quest built only from her tricky words or skills ---------- */
-const shakyOf = units => Object.entries(units).filter(([, v]) => v.box === 1).sort((a, b) => b[1].wrong - a[1].wrong || (a[1].due < b[1].due ? -1 : 1));
+// Grammar lessons are left out: they come back as "use it" questions in the warm-up instead.
+const shakyOf = (units, sb) => Object.entries(units).filter(([k, v]) => v.box === 1 && typeOf(k, sb) !== "rule").sort((a, b) => b[1].wrong - a[1].wrong || (a[1].due < b[1].due ? -1 : 1));
 function buildPractice(st, sb) {
-  const units = unitsOf(st, sb), all = Object.entries(units), shaky = shakyOf(units);
-  if (shaky.length < 3 || all.length < 4) return null;
+  const units = unitsOf(st, sb), isPlace = ([k]) => typeOf(k, sb) === "place";
+  const all = Object.entries(units).filter(([k]) => ["word", "skill"].includes(typeOf(k, sb))), both = shakyOf(units, sb);
+  const shaky = both.filter(e => !isPlace(e));
+  if (both.length < 3 || all.length < 4) return null;
   const chosen = shaky.slice(0, 4).map(e => e[0]);
   if (chosen.length < 4) {                         // top up with the next-weakest ones
     all.filter(([w]) => !chosen.includes(w)).sort((a, b) => a[1].box - b[1].box || b[1].wrong - a[1].wrong).slice(0, 4 - chosen.length).forEach(e => chosen.push(e[0]));
@@ -372,7 +443,8 @@ function buildPractice(st, sb) {
   quests.forEach(q => { if (q.kind === "words") q.words.forEach(w => { if (chosen.includes(w.w)) { words.push(w); if (!src || w.w === chosen[0]) src = q; } }); });
   words.sort((a, b) => chosen.indexOf(a.w) - chosen.indexOf(b.w));
   if (words.length < 4) return null;
-  return { id: 0, kind: "words", practice: true, title: "Practice Time", emoji: "🎯", theme: "Word Quest",
+  const places = both.filter(isPlace).slice(0, 4).map(([k]) => C.placeIndex[k]).filter(Boolean);
+  return { id: 0, places: places.length ? places : undefined, kind: "words", practice: true, title: "Practice Time", emoji: "🎯", theme: "Word Quest",
     intro: "Let’s give some tricky words another go. You’ve got this!", badge: { icon: "💪", name: "Practice Pro" },
     warm: (src || quests[0]).warm, say: [0, 1], words };
 }
@@ -392,7 +464,9 @@ app.post("/api/session", wrap(async (req, res) => {
     const sb = subj(b.subject);
     const quests = questsOf(st, sb);
     const practice = !!b.practice;
-    let quest = practice ? { id: 0, kind: "practice" } : quests.find(q => q.id === +b.quest);
+    // A lesson added in Manage that was saved offline before the 60-lesson update still carries its old number.
+    const qid = sb === "english" && !(b.v >= 2) && quests.some(q => q.id === +b.quest + 1000) ? +b.quest + 1000 : +b.quest;
+    let quest = practice ? { id: 0, kind: "practice" } : quests.find(q => q.id === qid);
     if (!quest) throw httpErr(400, "Unknown quest");
     const stub = quest;
     if (quest.boss) quest = resolveBoss(st, sb, quest);
@@ -414,8 +488,16 @@ app.post("/api/session", wrap(async (req, res) => {
         applyWord(units, k, { right: num(x.right, 50) + num(y.right, 50), wrong: num(x.wrong, 50) + num(y.wrong, 50) }, today, changed);
       });
     }
-    if (quest.kind === "words") quest.words.forEach(w => applyWord(units, w.w, wordRes[w.w] || { right: 0, wrong: 0 }, today, changed));
-    if (quest.kind === "maths") quest.skills.forEach(id => applyWord(units, id, wordRes[id] || { right: 0, wrong: 0 }, today, changed));
+    // A Boss Quest is dealt out fresh each time it is opened, so the results say which words, skills, places and rules she really met.
+    const known = unitMeta(st, sb), met = Object.keys(wordRes).filter(k => known[k]);
+    if (stub.boss && !practice && met.length) met.forEach(k => applyWord(units, k, wordRes[k], today, changed));
+    else if (quest.kind === "words") quest.words.forEach(w => applyWord(units, w.w, wordRes[w.w] || { right: 0, wrong: 0 }, today, changed));
+    else if (quest.kind === "maths") quest.skills.forEach(id => applyWord(units, id, wordRes[id] || { right: 0, wrong: 0 }, today, changed));
+    if (!practice) {
+      if (!stub.boss && quest.kind === "grammar") applyWord(units, "rule:" + quest.id, wordRes["rule:" + quest.id] || { right: 0, wrong: 0 }, today, changed);
+      if (!stub.boss) (quest.places || []).forEach(p => applyWord(units, p.unit, wordRes[p.unit] || { right: 0, wrong: 0 }, today, changed));
+      met.forEach(k => { if (units[k] && !changed.some(c => c.w === k)) applyWord(units, k, wordRes[k], today, changed); });   // older words in a spelling round
+    }
     Object.keys(reviewRes).forEach(w => {
       if (units[w] && !changed.some(c => c.w === w)) applyWord(units, w, reviewRes[w], today, changed);
     });
@@ -426,13 +508,15 @@ app.post("/api/session", wrap(async (req, res) => {
 
     const newBadges = [];
     const give = id => { if (!o.badges.includes(id)) { o.badges.push(id); newBadges.push(id); } };
-    (Array.isArray(b.badges) ? b.badges : []).forEach(id => { if (SKILL_FOR[sb].includes(id) && id !== "ace") give(id); });
+    (Array.isArray(b.badges) ? b.badges : []).forEach(id => { if (SKILL_FOR[sb].includes(id) && id !== "ace" && id !== "level2") give(id); });
+    if (!practice && PLAN.isLevel2(quest.id)) give("level2");
     if (practice) give("practice"); else give(qBadgeId(sb, quest.id));
     if (wrong === 0) give("ace");
     [[3, "streak3"], [7, "streak7"], [14, "streak14"], [30, "streak30"]].forEach(([n, id]) => { if (o.streak.count >= n) give(id); });
-    const nu = Object.keys(units).length;
-    (sb === "maths" ? [[8, "skills8"], [25, "skills25"], [50, "skills50"], [Object.keys(M.SKILLS).length, "skillsAll"]] : [[10, "words10"], [25, "words25"], [50, "words50"]]).forEach(([n, id]) => { if (nu >= n) give(id); });
-    if (Object.values(units).some(v => v.box >= 5)) give("gold1");
+    const count = t => Object.keys(units).filter(k => typeOf(k, sb) === t).length, nu = count(sb === "maths" ? "skill" : "word");
+    (sb === "maths" ? [[8, "skills8"], [25, "skills25"], [50, "skills50"], [100, "skills100"], [Object.keys(M.SKILLS).length, "skillsAll"]] : [[10, "words10"], [25, "words25"], [50, "words50"], [75, "words75"]]).forEach(([n, id]) => { if (nu >= n) give(id); });
+    if (sb === "english") [[12, "places12"], [36, "places36"], [100, "places100"]].forEach(([n, id]) => { if (count("place") >= n) give(id); });
+    if (Object.entries(units).some(([k, v]) => v.box >= 5 && ["word", "skill"].includes(typeOf(k, sb)))) give("gold1");
     if (sb === "english") {                                  // discoveries found = distinct finished quests that carry one
       const have = new Set(st.completed.filter(c => recSubj(c) === "english" && !c.practice).map(c => c.quest));
       if (!practice) have.add(quest.id);
@@ -441,7 +525,7 @@ app.post("/api/session", wrap(async (req, res) => {
     }
 
     (Array.isArray(b.created) ? b.created : []).slice(0, 6).forEach(c => {
-      if (c && c.text) st.sentences.push({ word: clip(c.word, 30), text: clip(c.text, 160), date: today, quest: quest.id });
+      if (c && c.text) st.sentences.push({ word: clip(c.word, 30), text: clip(c.text, 700), date: today, quest: quest.id });
     });
     if (st.sentences.length > 200) st.sentences = st.sentences.slice(-200);
 
@@ -503,7 +587,7 @@ app.get("/api/parent", wrap(async (req, res) => {
   const today = isoToday();
   const eMeta = unitMeta(st, "english"), mMeta = unitMeta(st, "maths");
   const qTitle = (sb, id) => { if (id === 0) return "Practice Time"; const q = questsOf(st, sb).find(x => x.id === id); return q ? q.title : "Quest " + id; };
-  const listUnits = (map, meta, sb) => Object.entries(map).map(([w, v]) => ({ subject: sb, w, label: (meta[w] && meta[w].label) || w, box: v.box, lvl: v.lvl || 1, medal: medal(v.box), seen: v.seen, right: v.right, wrong: v.wrong, due: v.due, mean: meta[w] && meta[w].mean }));
+  const listUnits = (map, meta, sb) => Object.entries(map).map(([w, v]) => ({ subject: sb, w, type: typeOf(w, sb), label: (meta[w] && meta[w].label) || w, box: v.box, lvl: v.lvl || 1, medal: medal(v.box), seen: v.seen, right: v.right, wrong: v.wrong, due: v.due, mean: meta[w] && meta[w].mean }));
   const words = listUnits(st.words, eMeta, "english").concat(listUnits(st.maths.units, mMeta, "maths"));
   const sessions = st.completed.slice(-30).reverse().map(c => ({ subject: recSubj(c), date: c.date, quest: c.quest, title: qTitle(recSubj(c), c.quest), seconds: c.seconds, stars: c.stars, hints: c.hints, wrong: c.wrong, ratings: c.ratings, replay: c.replay }));
   const real = st.completed.filter(c => !c.replay);
@@ -534,8 +618,8 @@ app.get("/api/parent", wrap(async (req, res) => {
     avgMinutes: real.length ? Math.round(real.reduce((a, c) => a + c.seconds, 0) / real.length / 60 * 10) / 10 : 0,
     words, sessions,
     weak: {
-      english: shakyOf(st.words).slice(0, 6).map(([w]) => w),
-      maths: shakyOf(st.maths.units).slice(0, 6).map(([w]) => (M.SKILLS[w] ? M.SKILLS[w].name : w))
+      english: shakyOf(st.words, "english").filter(([k]) => typeOf(k, "english") === "word").slice(0, 6).map(([w]) => w),
+      maths: shakyOf(st.maths.units, "maths").slice(0, 6).map(([w]) => (M.SKILLS[w] ? M.SKILLS[w].name : w))
     },
     sentences: st.sentences.slice(-30).reverse(),
     coachLog: st.coach.log.slice(-30).reverse(),
@@ -560,6 +644,7 @@ app.get("/api/parent", wrap(async (req, res) => {
       acc[sb] = questsOf(st, sb).filter(q => !doneIds.has(q.id)).sort((a, b) => ((a.id < from) - (b.id < from)) || a.id - b.id).slice(0, 5).map(q => ({
         id: q.id, title: q.title, kind: q.boss ? "boss" : sb === "maths" ? "maths" : q.kind, emoji: q.emoji || null,
         topics: sb === "maths" ? (q.skills || []).map(id => (M.SKILLS[id] ? M.SKILLS[id].name : id)) : (q.words ? q.words.map(w => w.w) : []),
+        places: (q.places || []).map(p => p.name),
         discover: q.discover ? { cat: q.discover.cat, title: q.discover.title, emoji: q.discover.emoji } : null
       }));
       return acc;
@@ -577,11 +662,11 @@ app.get("/api/parent/backup", wrap(async (req, res) => {
   res.send(JSON.stringify(st, null, 1));
 }));
 
-// Ids for quests added in Manage never repeat, even after one is removed, so old sessions never point at a different quest.
+// Ids for quests added in Manage start at 1001, well clear of the built-in lessons. They never repeat, even after one is removed, so old sessions never point at a different quest.
 function nextGenId(st) {
   const ids = C.all(st).map(x => x.id)
     .concat(st.completed.filter(c => recSubj(c) === "english").map(c => +c.quest || 0), [st.genSeq || 0]);
-  return Math.max(0, ...ids) + 1;
+  return Math.max(1000, ...ids) + 1;
 }
 
 app.post("/api/parent/generate", parentOnly, wrap(async (req, res) => {

@@ -32,7 +32,7 @@ function fmt(ans, unit) {
   if (unit === "₹") return inr(ans);
   if (unit === "%") return ans + "%";
   if (!unit) return String(ans);
-  return ans + " " + unit;
+  return ans + " " + (ans === 1 ? unit.replace(/(x)es$|s$/, "$1") : unit);
 }
 const P = (expr, q, ans, unit, why, hint) => ({ expr, q, ans, unit, why, hint });
 
@@ -232,7 +232,7 @@ function options(p) {
 // "which calculation is wrong?": two correct statements and one wrong
 function spot(id, L) {
   const ps = [];
-  while (ps.length < 3) { const p = G[id](L); if (!ps.some(x => x.expr === p.expr)) ps.push(p); }
+  for (let t = 0; ps.length < 3; t++) { const p = G[id](L); if (t > 200 || !ps.some(x => x.expr === p.expr)) ps.push(p); }
   const wrongSet = options(ps[2]);
   const wrongStr = wrongSet.opts.filter((o, i) => i !== wrongSet.ans)[0];
   const st = [
@@ -249,7 +249,9 @@ root.MATHS = {
   has: id => typeof G[id] === "function",
   gen: (id, L) => G[id](L || 1),
   options, spot, fmt, inr,
+  add: more => Object.assign(G, more),                            // maths2.js adds the generators for lessons 31 to 60
+  lib: { R, pick, shuffle, inr, lv, whole, P },
   pair(id, L) { const p = G[id](L || 1); return { a: p.expr, b: fmt(p.ans, p.unit) }; }
 };
-if (typeof module !== "undefined" && module.exports) module.exports = root.MATHS;
+if (typeof module !== "undefined" && module.exports) { module.exports = root.MATHS; require("./maths2.js"); }
 })(typeof window !== "undefined" ? window : globalThis);
