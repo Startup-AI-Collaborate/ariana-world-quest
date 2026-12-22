@@ -281,6 +281,34 @@ const srv = app.listen(0, async () => {
       ok(u("fracbill").lvl === 2 && s.duePlaces.length === 0 && s.dueUse.length === 0, "maths skills from lesson 31 start at level 2, and maths has no places");
     }
 
+    // ---- the short parents page ----
+    {
+      const wipe = () => call("/api/parent/reset", { method: "POST", body: JSON.stringify({ confirm: "RESET" }) }, { "x-parent": "pp" });
+      const home = async day => (await call("/api/parent?today=" + day)).body.home;
+      const send = (o) => call("/api/session", { method: "POST", body: JSON.stringify(Object.assign({ v: 2, stars: 5, seconds: 600 }, o)) });
+      await wipe();
+      let h = await home("2026-11-02");
+      ok(h.english.lessonsDone === 0 && h.english.items.length === 0 && h.maths.minutes === 0, "parents page is empty before the first lesson");
+      await send({ sid: "ph1", quest: 1, today: "2026-11-02", seconds: 900, log: { meaning: { first: 3, total: 4, wrong: 1 }, drag: { first: 4, total: 4, wrong: 0 }, warm: { wrong: 2 }, say: { ok: 1, total: 2 } } });
+      await send({ sid: "ph2", quest: 1, subject: "maths", today: "2026-11-02", seconds: 600, log: { calc: { first: 2, total: 4, wrong: 2 } } });
+      await send({ sid: "ph3", quest: 1, today: "2026-11-03", seconds: 300, replay: true, log: { meaning: { first: 4, total: 4 } } });
+      h = await home("2026-11-08");
+      ok(h.english.minutes === 20 && h.maths.minutes === 10, "learning time is real time, kept apart for each subject");
+      ok(h.english.right === 7 && h.english.asked === 8 && h.maths.right === 2 && h.maths.asked === 4, "right first time leaves out replays, the warm-up and speaking");
+      ok(h.english.items.length === 4 && h.english.items.every(i => i.isNew && i.say && i.mean && i.title === "The Busy Market"), "this week's words come with a meaning and a chat line");
+      ok(h.maths.items.length === 4 && h.maths.items.every(i => i.isNew && i.say), "this week's maths skills come with a question to try");
+      h = await home("2026-11-09");
+      ok(h.english.items.length === 4 && h.english.items.every(i => !i.isNew), "words stop being new after seven days, by the date the page sends");
+      await send({ sid: "ph4", quest: 7, today: "2026-11-09" });
+      h = await home("2026-11-09");
+      ok(h.english.items.length === 4 && h.english.weekLessons.length === 1, "a grammar week has no new words but still names its lesson");
+      for (let i = 0; i < 401; i++) await send({ sid: "bulk" + i, quest: 1, subject: "maths", today: "2026-11-10", seconds: 60 });
+      h = await home("2026-11-10");
+      ok(h.english.minutes === 30 && h.english.right === 7 && h.maths.minutes === 411, "time and first tries are kept when the session log is trimmed");
+      const bad = require("../content/chat").validateChat([].concat(...C.base.filter(q => q.kind === "words").map(q => q.words.map(w => w.w))), Object.keys(MM.SKILLS));
+      ok(bad.length === 0, "every word and maths skill has a chat line " + bad.join("; "));
+    }
+
     r = await call("/api/parent/reset", { method: "POST", body: JSON.stringify({ confirm: "RESET" }) }, { "x-parent": "pp" });
     r = await call("/api/state?today=2026-11-16");
     ok(r.body.stars === 0 && r.body.next.id === 1, "reset clears progress");

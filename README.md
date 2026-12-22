@@ -51,7 +51,13 @@ npm test           # server smoke test
 Open the link in Safari (iPad/iPhone) or Chrome (Android) → Share → **Add to Home Screen**.
 It opens full screen like an app. Use the 🔊 button for sound; the mic game needs microphone permission (there is an “I said it out loud” fallback).
 
-## Progress page (`/parent`)
+## Parents page (`/parent`)
+Opens with no login. A short page for a parent: how long she has learned, lessons finished in each subject, a few of this week's words and maths skills with a line to use in a chat, and everything she has met so far. The chat lines live in `content/chat.js`; every built-in word and maths skill needs one (`npm test` checks).
+- **Time** is real time from finished lessons. The clock stops while the app is hidden, the iPad sleeps, or nothing is touched for three minutes. Lessons finished before this was added may read a little high.
+- **"About 8 in 10 right first time"** is a rough count over the games. Replays, the warm-up match and speaking are not in it.
+- **This week** means the last seven days, by the date on the device.
+
+## Progress page (`/parent#detail`)
 Opens with no login, for Ariana or a parent. Tabs: **Next up** (the next lessons in each subject), **All lessons** (every lesson by chapter with done dates, stars and Boss results), **Progress** (lessons finished, discoveries, stars and streaks), **Her work** (tricky words, sessions, sentences, what she asked Hooty and Penny) and **Manage** (add a Love English quest, remove one you added, Reset progress). If `PARENT_PASSCODE` is set, only changes in Manage ask for it.
 
 ## Adding quests

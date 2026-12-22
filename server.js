@@ -45,6 +45,7 @@ function bag(st, sb) {
 const questsOf = (st, s) => (s === "maths" ? M.quests : C.all(st));
 const unitsOf = (st, s) => (s === "maths" ? st.maths.units : st.words);
 const PLAN = require("./content/plan");
+const CHAT = require("./content/chat");
 const curOf = (st, s) => bag(st, s).currentQuest;
 const recSubj = c => c.subject || "english";
 // Lessons she has finished at least once. "finished" is kept apart from the session log (which is trimmed to 400)
@@ -543,7 +544,12 @@ app.post("/api/session", wrap(async (req, res) => {
     const result = { newBadges, changed, stars: o.stars, streak: streakView(o, today), rank: rankFor(o.badges.length, sb) };
     if (stub.boss && !practice) { result.boss = { chapter: stub.chapter, tier: bossTier(wrong, hints), bridge: wrong >= 6 }; }
     st.completed.push({ sid, subject: sb, practice, tier: result.boss ? result.boss.tier : undefined, quest: quest.id, date: today, ts: Date.now(), seconds, stars, hints, wrong, replay, ratings, log, result });
-    if (st.completed.length > 400) st.completed = st.completed.slice(-400);
+    // The session log keeps the last 400. Time and right-first-time counts of older ones are added up first, so the parents page never loses them.
+    if (st.completed.length > 400) {
+      if (!st.older) st.older = { english: tally([]), maths: tally([]) };
+      st.completed.slice(0, -400).forEach(c => { const o = st.older[recSubj(c)], t = tally([c]); Object.keys(t).forEach(k => { o[k] += t[k]; }); });
+      st.completed = st.completed.slice(-400);
+    }
     return result;
   });
   res.json(out);
@@ -581,10 +587,49 @@ app.post("/api/coach", wrap(async (req, res) => {
 }));
 
 /* ---------- parent area ---------- */
+// Adds up time and first tries over some sessions. Every game that counts questions logs { first, total }: how many she got right
+// on the first try, out of how many. Replays are left out of the right-first-time count, because she has seen those questions before.
+function tally(list) {
+  const t = { seconds: 0, right: 0, asked: 0 };
+  list.forEach(c => {
+    t.seconds += num(c.seconds, 7200);
+    if (c.replay) return;
+    Object.values(c.log || {}).forEach(g => {
+      const total = num(g && g.total, 50);
+      if (!total || !g || typeof g.first !== "number") return;
+      t.asked += total; t.right += Math.min(total, num(g.first, 50));
+    });
+  });
+  return t;
+}
+// The simple parents page: time, lessons, what she has met so far, and easy ways to use it in a chat. No marks and no list of mistakes.
+function parentHome(st, today) {
+  const isNew = u => { const d = u.first ? dayDiff(u.first, today) : 99; return d >= 0 && d <= 6; };
+  const newest = (a, b) => (a.first < b.first ? 1 : a.first > b.first ? -1 : b.lesson - a.lesson);
+  const out = {};
+  SUBJECTS.forEach(sb => {
+    const units = unitsOf(st, sb), meta = unitMeta(st, sb), done = doneSet(st, sb), qs = questsOf(st, sb);
+    const lessonOf = {}, storyOf = {};
+    qs.forEach(q => (sb === "maths" ? q.skills || [] : (q.words || []).map(w => { storyOf[w.w] = w.line; return w.w; })).forEach(k => { if (!lessonOf[k]) lessonOf[k] = q; }));
+    const t = tally(st.completed.filter(c => recSubj(c) === sb)), old = (st.older && st.older[sb]) || tally([]);
+    const items = Object.keys(units).filter(k => ["word", "skill"].includes(typeOf(k, sb)) && meta[k]).map(k => {
+      const q = lessonOf[k], chat = sb === "maths" ? CHAT.SKILLS[k] || [] : [CHAT.WORDS[k] || storyOf[k]];   // words from quests added in Manage use their own story line
+      return { label: meta[k].label, mean: meta[k].mean, first: units[k].first || "", due: units[k].due || "", isNew: isNew(units[k]), lesson: q ? q.id : 0, title: q ? q.title : "", say: chat[0] || "", answer: chat[1] || "" };
+    }).sort(newest);
+    const week = new Set(st.completed.filter(c => { const d = dayDiff(c.date, today); return recSubj(c) === sb && !c.practice && !c.replay && d >= 0 && d <= 6; }).map(c => c.quest));
+    out[sb] = {
+      lessonsDone: qs.filter(q => done.has(q.id)).length, lessonsTotal: qs.length,
+      minutes: Math.round((t.seconds + old.seconds) / 60), right: t.right + old.right, asked: t.asked + old.asked,
+      places: Object.keys(units).filter(k => typeOf(k, sb) === "place").length,
+      items, weekLessons: qs.filter(q => week.has(q.id)).map(q => q.title)
+    };
+  });
+  return out;
+}
 app.get("/api/parent", wrap(async (req, res) => {
   const st = await store.read();
   const quests = C.all(st);
-  const today = isoToday();
+  const today = validDate(req.query.today) || isoToday();       // the page sends the date where she is, so "this week" and the streak match the app
   const eMeta = unitMeta(st, "english"), mMeta = unitMeta(st, "maths");
   const qTitle = (sb, id) => { if (id === 0) return "Practice Time"; const q = questsOf(st, sb).find(x => x.id === id); return q ? q.title : "Quest " + id; };
   const listUnits = (map, meta, sb) => Object.entries(map).map(([w, v]) => ({ subject: sb, w, type: typeOf(w, sb), label: (meta[w] && meta[w].label) || w, box: v.box, lvl: v.lvl || 1, medal: medal(v.box), seen: v.seen, right: v.right, wrong: v.wrong, due: v.due, mean: meta[w] && meta[w].mean }));
@@ -593,6 +638,7 @@ app.get("/api/parent", wrap(async (req, res) => {
   const real = st.completed.filter(c => !c.replay);
   res.json({
     name: st.profile.name,
+    home: parentHome(st, today),
     subjects: SUBJECTS.reduce((acc, sb) => { const o = bag(st, sb); acc[sb] = { stars: o.stars, badges: o.badges.length, streak: streakView(o, today), rank: rankFor(o.badges.length, sb), sessions: st.completed.filter(c => recSubj(c) === sb).length }; return acc; }, {}),
     progress: (() => {
       const out = {};
