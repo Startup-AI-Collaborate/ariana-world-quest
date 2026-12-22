@@ -47,6 +47,23 @@ function rightText(x) {
   const n = Math.round(10 * x.right / x.asked);
   return n >= 10 ? "Nearly all right first time" : n < 1 ? "" : "About " + n + " in 10 right first time";
 }
+// One gentle line: is she on target? No score and no red.
+function targetHTML(t) {
+  const n = Math.abs(t.diff || 0), month = t.finish ? new Date(t.finish + "T12:00:00").toLocaleDateString("en-GB", { month: "long", year: "numeric" }) : "";
+  const pace = month ? "At this pace she finishes around " + month + "." : "";
+  let head = "", text = "";
+  if (t.state === "starting") { head = "Just getting started"; text = "It’s too early to say how the pace is going."; }
+  else if (t.state === "ahead") { head = "Ahead by " + n + " lessons"; text = pace; }
+  else if (t.state === "on") { head = "Right on track"; text = pace; }
+  else if (t.state === "behind") {
+    const extra = Math.ceil(n / 8), weeks = Math.ceil(n / extra);
+    head = n + " lessons to catch up"; text = (extra === 1 ? "One extra lesson" : extra + " extra lessons") + " a week for about " + weeks + " weeks would do it.";
+  } else if (t.state === "finished") { head = "All " + t.total + " lessons finished!"; text = "Practice keeps it all fresh."; }
+  else return "";
+  const since = t.restarted ? ", counted from " + new Date(t.start + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : "";
+  return '<div class="ptarget"><b>' + head + "</b><span>" + text + '</span><span class="small">The plan is ' + t.perWeek + " new lessons a week, in any mix" + since + ".</span>" +
+    (t.state === "behind" ? '<button class="mini" id="replan">Start the plan again from today</button>' : "") + "</div>";
+}
 function renderHome(d) {
   const FIRST = { english: 3, maths: 2 }, GROUPS = 4, CHIPS = 8;
   const el = document.createElement("div"); el.className = "phome";
@@ -87,7 +104,7 @@ function renderHome(d) {
     return '<section class="plist"><h3>Her maths so far</h3><p class="tiny" data-mean="maths" aria-live="polite">Tap a skill to see what it means.</p>' + show(l.slice(0, CHIPS)) + (rest.length ? more(show(rest), "Show " + count(rest.length, "earlier skill", "earlier skills")) : "") + "</section>";
   };
   const e = d.home.english, m = d.home.maths, lessons = e.lessonsDone + m.lessonsDone, mins = e.minutes + m.minutes;
-  el.innerHTML = "<h2>" + esc(d.name) + ' so far</h2><p class="plead">' + (lessons || mins ? count(lessons, "lesson", "lessons") + ", about <b>" + timeText(mins) + "</b> of learning." : "No lessons finished yet. This page fills up as she plays.") + "</p>" +
+  el.innerHTML = "<h2>" + esc(d.name) + ' so far</h2><p class="plead">' + (lessons || mins ? count(lessons, "lesson", "lessons") + ", about <b>" + timeText(mins) + "</b> of learning." : "No lessons finished yet. This page fills up as she plays.") + "</p>" + targetHTML(d.target) +
     '<div class="pblocks">' + block("english") + block("maths") + "</div>" + '<div class="pcols">' + chat("english", "Words to use in a chat") + chat("maths", "Maths to try together") + words() + maths() + "</div>" +
     '<p><a href="#detail">See every lesson and detail</a></p>';
   [].forEach.call(el.querySelectorAll("[data-more]"), b => { b.onclick = () => { b.previousElementSibling.hidden = false; b.remove(); }; });
@@ -96,6 +113,11 @@ function renderHome(d) {
     [].forEach.call(el.querySelectorAll('.pchip[data-sb="' + b.dataset.sb + '"]'), c => c.setAttribute("aria-pressed", c === b ? "true" : "false"));
     el.querySelector('[data-mean="' + b.dataset.sb + '"]').innerHTML = "<b>" + esc(i.label) + "</b>: " + esc(i.mean);
   }; });
+  const rp = el.querySelector("#replan");
+  if (rp) rp.onclick = async () => {
+    if (!confirm("Start the plan again from today? Handy after a holiday. Her lessons and words stay as they are.")) return;
+    try { await change("/api/parent/plan", { method: "POST", body: JSON.stringify({ today: today() }) }); toast("The plan starts from today"); load(); } catch (e) { toast(e.message); }
+  };
   root.innerHTML = ""; root.appendChild(el);
 }
 addEventListener("hashchange", () => { load(); window.scrollTo(0, 0); });

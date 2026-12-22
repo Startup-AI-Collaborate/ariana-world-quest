@@ -544,6 +544,7 @@ app.post("/api/session", wrap(async (req, res) => {
     const result = { newBadges, changed, stars: o.stars, streak: streakView(o, today), rank: rankFor(o.badges.length, sb) };
     if (stub.boss && !practice) { result.boss = { chapter: stub.chapter, tier: bossTier(wrong, hints), bridge: wrong >= 6 }; }
     st.completed.push({ sid, subject: sb, practice, tier: result.boss ? result.boss.tier : undefined, quest: quest.id, date: today, ts: Date.now(), seconds, stars, hints, wrong, replay, ratings, log, result });
+    if (!st.plan) st.plan = { start: firstDay(st) || today, base: 0 };      // remembered, because the log below is trimmed
     // The session log keeps the last 400. Time and right-first-time counts of older ones are added up first, so the parents page never loses them.
     if (st.completed.length > 400) {
       if (!st.older) st.older = { english: tally([]), maths: tally([]) };
@@ -602,6 +603,22 @@ function tally(list) {
   });
   return t;
 }
+// Is she on target? The six-month plan is 5 new lessons a week, both subjects together, from the day of her first lesson
+// (120 lessons = 24 weeks). Only a first finish of a built-in lesson counts. A parent can start the plan again from today after a break.
+const PLAN_WEEK = 5;
+const builtInDone = st => SUBJECTS.reduce((n, sb) => n + [...doneSet(st, sb)].filter(id => id >= 1 && id <= PLAN.LESSONS).length, 0);
+const firstDay = st => st.completed.filter(c => !c.practice).reduce((m, c) => (!m || c.date < m ? c.date : m), "");
+function onTarget(st, today) {
+  const total = PLAN.LESSONS * SUBJECTS.length, done = builtInDone(st), plan = st.plan || { start: firstDay(st), base: 0 };
+  const out = { perWeek: PLAN_WEEK, done, total, start: plan.start || null, restarted: !!plan.restarted };
+  if (!plan.start) return Object.assign(out, { state: "none" });
+  if (done >= total) return Object.assign(out, { state: "finished" });
+  const days = dayDiff(plan.start, today), since = done - plan.base;
+  if (days < 14) return Object.assign(out, { state: "starting" });
+  const diff = since - Math.min(total - plan.base, Math.floor(days * PLAN_WEEK / 7));
+  return Object.assign(out, { diff, state: diff > 2 ? "ahead" : diff < -2 ? "behind" : "on",
+    finish: since > 0 ? addDays(today, Math.ceil((total - done) * days / since)) : null });
+}
 // The simple parents page: time, lessons, what she has met so far, and easy ways to use it in a chat. No marks and no list of mistakes.
 function parentHome(st, today) {
   const isNew = u => { const d = u.first ? dayDiff(u.first, today) : 99; return d >= 0 && d <= 6; };
@@ -639,6 +656,7 @@ app.get("/api/parent", wrap(async (req, res) => {
   res.json({
     name: st.profile.name,
     home: parentHome(st, today),
+    target: onTarget(st, today),
     subjects: SUBJECTS.reduce((acc, sb) => { const o = bag(st, sb); acc[sb] = { stars: o.stars, badges: o.badges.length, streak: streakView(o, today), rank: rankFor(o.badges.length, sb), sessions: st.completed.filter(c => recSubj(c) === sb).length }; return acc; }, {}),
     progress: (() => {
       const out = {};
@@ -742,6 +760,12 @@ app.delete("/api/parent/quest/:id", parentOnly, wrap(async (req, res) => {
     st.generated.splice(i, 1);
   });
   res.json({ ok: true });
+}));
+
+// Start the plan again from today, for example after a holiday. Her progress is not touched.
+app.post("/api/parent/plan", parentOnly, wrap(async (req, res) => {
+  const today = validDate(req.body && req.body.today) || isoToday();
+  res.json(await store.update(st => { st.plan = { start: today, base: builtInDone(st), restarted: true }; return onTarget(st, today); }));
 }));
 
 app.post("/api/parent/reset", parentOnly, wrap(async (req, res) => {

@@ -55,6 +55,7 @@ It opens full screen like an app. Use the 🔊 button for sound; the mic game ne
 Opens with no login. A short page for a parent: how long she has learned, lessons finished in each subject, a few of this week's words and maths skills with a line to use in a chat, and everything she has met so far. The chat lines live in `content/chat.js`; every built-in word and maths skill needs one (`npm test` checks).
 - **Time** is real time from finished lessons. The clock stops while the app is hidden, the iPad sleeps, or nothing is touched for three minutes. Lessons finished before this was added may read a little high.
 - **"About 8 in 10 right first time"** is a rough count over the games. Replays, the warm-up match and speaking are not in it.
+- **On target** compares her new lessons with 5 a week, both subjects together, from the day of her first lesson (120 lessons in 24 weeks). Within 2 lessons counts as on track; the first two weeks say "Just getting started". When she is behind, "Start the plan again from today" moves the start without touching her progress (it asks for `PARENT_PASSCODE` if one is set).
 - **This week** means the last seven days, by the date on the device.
 
 ## Progress page (`/parent#detail`)
