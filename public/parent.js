@@ -57,6 +57,7 @@ async function load() {
     return '<div class="qa"><b>' + (sb === "maths" ? "Money Maths" : "Love English") + '</b><br>' + (u.length
       ? u.map((q, i) => '<p style="margin:8px 0 0">' + (i === 0 ? '👉 <b>Next: ' : '<span class="small">Then:</span> <b>') + esc(q.title) + '</b> <span class="small">(' + (KIND[q.kind] || q.kind) + ')</span>' +
         (q.topics.length ? '<br><span class="small">' + (sb === "maths" ? "Skills: " : "Words: ") + esc(q.topics.slice(0, 6).join(", ")) + '</span>' : '') +
+        ((q.places || []).length ? '<br><span class="small">Places: ' + esc(q.places.join(", ")) + '</span>' : '') +
         (q.discover ? '<br><span class="small">' + esc(q.discover.emoji || "🔭") + ' Discovery: ' + esc(q.discover.title) + '</span>' : '') + '</p>').join('')
       : '<p class="tiny">All lessons finished! Practice quests keep the skills fresh.</p>') + '</div>';
   }).join('') + '</div>';
@@ -68,14 +69,14 @@ async function load() {
   const html = '<!--T:next-->' + upCard + '<!--T:journey-->' + jCard + '<!--T:progress-->' + progressCard +
     '<div class="card"><h3>' + esc(d.name) + ' at a glance</h3><p class="tiny">Each subject keeps its own stars, streak, rank and badges. Average session: ' + d.avgMinutes + ' min.</p>' +
     ['english', 'maths'].map(sb => { const x = d.subjects[sb]; return '<div class="qa"><b>' + (sb === "maths" ? "Money Maths" : "Love English") + '</b><br>' + x.sessions + ' sessions · ⭐ ' + x.stars + ' · 🔥 ' + x.streak.count + '-day streak (best ' + x.streak.best + ', ' + x.streak.freezes + ' freeze' + (x.streak.freezes === 1 ? '' : 's') + ' left) · ' + esc(x.rank.icon + ' ' + x.rank.title) + ' · ' + x.badges + ' badges</div>'; }).join('') +
-    '<p class="tiny" style="margin-top:10px">' + d.words.length + ' words and skills collected (' + counts.gold + ' gold, ' + counts.silver + ' silver, ' + counts.bronze + ' bronze)</p></div>' +
+    '<p class="tiny" style="margin-top:10px">' + d.words.length + ' words, places and skills collected (' + counts.gold + ' gold, ' + counts.silver + ' silver, ' + counts.bronze + ' bronze)</p></div>' +
 
-    '<!--T:work--><div class="card"><h3>Words and skills that need another look</h3>' + (struggling.length
-      ? '<div class="scroll"><table><tr><th>Word or skill</th><th>Right</th><th>Wrong</th><th>Next review</th></tr>' + struggling.map(w => "<tr><td>" + ico(w.subject) + " <b>" + esc(w.label || w.w) + "</b>" + (w.subject === "maths" ? " <span class=\"small\">Level " + (w.lvl || 1) + "</span>" : "") + "<br><span class=\"small\">" + esc(w.mean || "") + "</span></td><td>" + w.right + '</td><td class="warn">' + w.wrong + "</td><td>" + esc(w.due) + "</td></tr>").join("") + "</table></div>"
+    '<!--T:work--><div class="card"><h3>Words, places and skills that need another look</h3>' + (struggling.length
+      ? '<div class="scroll"><table><tr><th>What</th><th>Right</th><th>Wrong</th><th>Next review</th></tr>' + struggling.map(w => "<tr><td>" + ico(w.subject) + " <b>" + esc(w.label || w.w) + "</b>" + (w.subject === "maths" ? " <span class=\"small\">Level " + (w.lvl || 1) + "</span>" : "") + "<br><span class=\"small\">" + esc(w.mean || "") + "</span></td><td>" + w.right + '</td><td class="warn">' + w.wrong + "</td><td>" + esc(w.due) + "</td></tr>").join("") + "</table></div>"
       : '<p class="tiny">Nothing yet. Words show up here when she gets them wrong more often than right.</p>') + "</div>" +
 
     '<div class="card"><h3>Recent sessions</h3>' + (d.sessions.length
-      ? '<div class="scroll"><table><tr><th>Date</th><th>Quest</th><th>Time</th><th>⭐</th><th>Hints</th><th>Wrong</th><th>Her ratings</th></tr>' + d.sessions.map(s => "<tr><td>" + esc(s.date) + "</td><td>" + ico(s.subject) + " " + s.quest + " · " + esc(s.title) + (s.replay ? " (replay)" : "") + "</td><td>" + mins(s.seconds) + "</td><td>" + s.stars + "</td><td>" + s.hints + "</td><td>" + s.wrong + "</td><td>" + esc(Object.keys(s.ratings || {}).map(k => k + " " + s.ratings[k]).join("  ")) + "</td></tr>").join("") + "</table></div>"
+      ? '<div class="scroll"><table><tr><th>Date</th><th>Quest</th><th>Time</th><th>⭐</th><th>Hints</th><th>Wrong</th><th>Her ratings</th></tr>' + d.sessions.map(s => "<tr><td>" + esc(s.date) + "</td><td>" + ico(s.subject) + " " + (s.quest > 1000 ? "Extra " + (s.quest - 1000) : s.quest) + " · " + esc(s.title) + (s.replay ? " (replay)" : "") + "</td><td>" + mins(s.seconds) + "</td><td>" + s.stars + "</td><td>" + s.hints + "</td><td>" + s.wrong + "</td><td>" + esc(Object.keys(s.ratings || {}).map(k => k + " " + s.ratings[k]).join("  ")) + "</td></tr>").join("") + "</table></div>"
       : '<p class="tiny">No sessions yet.</p>') + "</div>" +
 
     '<div class="card"><h3>Sentences and shop results she made</h3>' + (d.sentences.length ? d.sentences.map(s => "<p>“" + esc(s.text) + "” <span class=\"small\">(" + esc(s.word) + ", " + esc(s.date) + ")</span></p>").join("") : '<p class="tiny">None yet.</p>') + "</div>" +
@@ -83,7 +84,7 @@ async function load() {
     '<div class="card"><h3>Questions she asked Hooty</h3>' + (d.coachLog.length ? d.coachLog.map(c => '<div class="qa"><b>' + esc(c.q) + '</b><br><span class="small">' + esc(c.date) + "</span><br>" + esc(c.a || "(no answer)") + "</div>").join("") : '<p class="tiny">' + (d.ai.enabled ? "None yet." : "Live Hooty is off. Add ANTHROPIC_API_KEY on the server to switch it on.") + "</p>") + "</div>" +
 
     '<!--T:manage-->' +
-    '<div class="card"><h3>Quests (' + d.quests.length + ')</h3>' + d.quests.map(q => '<p>' + (q.done ? "✓ " : "") + ico(q.subject) + " <b>" + q.id + " · " + esc(q.title) + "</b> <span class=\"small\">" + (q.kind === "grammar" ? "grammar" : esc((q.words || []).join(", "))) + "</span>" +
+    '<div class="card"><h3>Quests (' + d.quests.length + ')</h3>' + d.quests.map(q => '<p>' + (q.done ? "✓ " : "") + ico(q.subject) + " <b>" + (q.id > 1000 ? "Extra " + (q.id - 1000) : q.id) + " · " + esc(q.title) + "</b> <span class=\"small\">" + (q.kind === "grammar" ? "grammar" : esc((q.words || []).join(", "))) + "</span>" +
       (q.generated ? ' <button class="mini" data-del="' + q.id + '">Remove</button>' : "") + "</p>").join("") + "</div>" +
 
     '<div class="card"><h3>Add a new quest</h3>' + (d.ai.enabled

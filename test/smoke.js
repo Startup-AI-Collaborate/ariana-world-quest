@@ -23,7 +23,7 @@ const srv = app.listen(0, async () => {
     ok((await call("/api/state", {}, { "x-access": "bad" })).status === 401, "wrong family code is rejected");
     let r = await call("/api/state?today=2026-11-09");
     ok(r.status === 200 && r.body.next.id === 1, "fresh state starts at quest 1");
-    ok(r.body.quests.length === 30, "30 English lessons listed");
+    ok(r.body.quests.length === 60, "60 English lessons listed");
 
     r = await call("/api/quest/1");
     ok(r.body.words.length === 4, "quest 1 has 4 words");
@@ -76,7 +76,7 @@ const srv = app.listen(0, async () => {
 
     // ---- Money Maths: separate quests and skills, shared stars, badges and streak ----
     r = await call("/api/state?today=2026-11-16&subject=maths");
-    ok(r.body.subject === "maths" && r.body.next.id === 1 && r.body.quests.length === 30, "maths starts at lesson 1 of 30");
+    ok(r.body.subject === "maths" && r.body.next.id === 1 && r.body.quests.length === 60, "maths starts at lesson 1 of 60");
     ok(r.body.overview.english.next.id === 5 && r.body.overview.maths.done === 0, "overview shows both subjects");
     const starsBefore = r.body.stars;
     const engBefore = (await call("/api/state?today=2026-11-16&subject=english")).body;
@@ -101,14 +101,14 @@ const srv = app.listen(0, async () => {
     // ---- discoveries (History, Geography, Did you know) ----
     r = await call("/api/state?today=2026-11-16&subject=english");
     ok(r.body.discoveries.length >= 3 && r.body.discoveries.every(d => d.title && d.text.length >= 3 && d.fact), "english state lists the discoveries she has unlocked, with their text");
-    ok(r.body.discoveryTotals.history === 8 && r.body.discoveryTotals.geography === 8 && r.body.discoveryTotals.didyouknow === 9, "discovery totals: 8 history, 8 geography, 9 did-you-know");
+    ok(r.body.discoveryTotals.history === 13 && r.body.discoveryTotals.geography === 33 && r.body.discoveryTotals.didyouknow === 9, "discovery totals: 13 history, 33 geography, 9 did-you-know");
     ok(r.body.badges.includes("disc3") && r.body.badgeCatalog.explorer && r.body.badgeCatalog.disc7, "three discoveries earns the 3 Discoveries badge; explorer badge exists");
     const mst = await call("/api/state?today=2026-11-16&subject=maths");
     ok(mst.body.discoveries.length === 0 && !mst.body.badgeCatalog.disc3 && !mst.body.badgeCatalog.explorer, "maths has no discoveries and none of those badges");
     const bad = JSON.parse(JSON.stringify(C.base[0])); bad.discover.quiz[0].ans = 7;
     ok(C.validateQuest(bad).length > 0, "a malformed discovery is rejected by validation");
     r = await call("/api/parent", {}, { "x-parent": "pp" });
-    ok(r.body.progress.english.questsDone >= 3 && r.body.progress.english.questsTotal === 30 && r.body.progress.maths.questsTotal === 30 && r.body.progress.discoveries.cats.history.total === 8, "parent progress shows lessons finished and discovery totals");
+    ok(r.body.progress.english.questsDone >= 3 && r.body.progress.english.questsTotal === 60 && r.body.progress.maths.questsTotal === 60 && r.body.progress.discoveries.cats.history.total === 13, "parent progress shows lessons finished and discovery totals");
     ok(typeof r.body.progress.discoveries.asked === "number" && r.body.progress.english.minutes >= 0 && "lastPlayed" in r.body.progress.english, "parent progress includes minutes, last played and discovery accuracy");
 
     // ---- adaptive: maths levels ----
@@ -159,15 +159,15 @@ const srv = app.listen(0, async () => {
 
     // ----- the 60-lesson plan: chapters and Boss Quests -----
     {
-      ok(C.base.length === 30 && C.base.every((q, i) => q.id === i + 1) && MM.quests.length === 30 && MM.quests.every((q, i) => q.id === i + 1), "both subjects have lessons 1-30 in order");
+      ok(C.base.length === 60 && C.base.every((q, i) => q.id === i + 1) && MM.quests.length === 60 && MM.quests.every((q, i) => q.id === i + 1), "both subjects have lessons 1-60 in order");
       ok(C.base.every(q => C.validateQuest(q).length === 0) && MM.quests.every(q => MM.validateMaths(q).length === 0), "every lesson validates");
-      ok(C.base.filter(q => q.boss).map(q => q.id).join() === "6,12,18,24,30" && MM.quests.filter(q => q.boss).map(q => q.id).join() === "6,12,18,24,30", "Boss Quests are lessons 6, 12, 18, 24 and 30");
+      ok(C.base.filter(q => q.boss).map(q => q.id).join() === "6,12,18,24,30,36,42,48,54,60" && MM.quests.filter(q => q.boss).map(q => q.id).join() === "6,12,18,24,30,36,42,48,54,60", "every sixth lesson is a Boss Quest");
       const ws = C.base.filter(q => q.words).flatMap(q => q.words.map(w => w.w));
       ok(new Set(ws).size === ws.length, "no English word is taught twice");
       const MX = require("../public/maths");
       ok(Object.keys(MM.SKILLS).every(k => MX.has(k)), "every maths skill has a problem generator");
       let st2 = await call("/api/state?today=2026-12-01");
-      ok(st2.body.chapters.length === 5 && st2.body.quests[5].boss && st2.body.quests[5].chapter === 1 && st2.body.quests[6].chapter === 2, "state lists chapters and marks Boss Quests");
+      ok(st2.body.chapters.length === 10 && st2.body.quests[5].boss && st2.body.quests[5].chapter === 1 && st2.body.quests[6].chapter === 2, "state lists chapters and marks Boss Quests");
       let b1 = await call("/api/quest/6");
       ok(b1.body.kind === "words" && b1.body.words.length === 4 && b1.body.boss, "English Boss Quest 6 is built from chapter words");
       const ch1 = new Set(C.base.filter(q => q.id < 6 && q.words).flatMap(q => q.words.map(w => w.w)));
@@ -234,9 +234,52 @@ const srv = app.listen(0, async () => {
     ok((await fetch(base + "/api/parent/backup")).status === 401, "backup still needs the family code when one is set");
 
     // ids for quests added in Manage are never reused
-    ok(nextGenId({ generated: [], completed: [], genSeq: 0 }) === 31, "first added quest gets id 31");
-    ok(nextGenId({ generated: [], completed: [{ subject: "english", quest: 31 }], genSeq: 31 }) === 32, "a removed quest's id is not given out again");
-    ok(nextGenId({ generated: [], completed: [{ quest: 33 }], genSeq: 0 }) === 34, "ids skip past quests that old sessions mention");
+    ok(nextGenId({ generated: [], completed: [], genSeq: 0 }) === 1001, "first added quest gets id 1001, clear of the built-in lessons");
+    ok(nextGenId({ generated: [], completed: [{ subject: "english", quest: 1001 }], genSeq: 1001 }) === 1002, "a removed quest's id is not given out again");
+    ok(nextGenId({ generated: [], completed: [{ quest: 1003 }], genSeq: 0 }) === 1004, "ids skip past quests that old sessions mention");
+
+    // ---- lessons 31 to 60: places, grammar in review boxes, harder numbers, mixed Boss Quests ----
+    {
+      const P = require("../content/places");
+      const taught = C.base.flatMap(q => (q.places || []).map(p => p.id));
+      ok(taught.length === 100 && new Set(taught).size === 100 && Object.values(P.PLACES).every(p => P.validatePlace(p).length === 0), "100 different places are taught, and every one validates");
+      const inIndia = taught.map(id => P.PLACES[id]).filter(p => p.map === "in" && p.cap);
+      ok(inIndia.length >= 28, "Indian states come with their capitals");
+      const broken = JSON.parse(JSON.stringify(C.base[30])); broken.passage.quiz.pop();
+      ok(C.validateQuest(broken).length > 0, "a reading passage with a missing question is rejected");
+      const poor = JSON.parse(JSON.stringify(MM.quests[35])); poor.create.start = 10;
+      ok(MM.validateMaths(poor).length > 0, "a shop story that could run out of money is rejected");
+      const S2 = body => call("/api/session", { method: "POST", body: JSON.stringify(Object.assign({ v: 2, seconds: 600, stars: 5, wrong: 0, hints: 0 }, body)) });
+      const st = async (d, sb) => (await call("/api/state?today=" + d + "&subject=" + (sb || "english"))).body;
+      const q31 = (await call("/api/quest/31")).body;
+      ok(q31.places.length === 4 && q31.places[0].unit === "place:jk" && q31.passage.quiz.length === 4, "lesson 31 comes with its places and its reading");
+      let x = await S2({ sid: "n31", quest: 31, today: "2027-01-10", wordRes: { soar: { right: 1, wrong: 0 }, "place:punjab": { right: 0, wrong: 2 }, "place:ladakh": { right: 1, wrong: 0 }, "place:nowhere": { right: 1, wrong: 0 } } });
+      ok(x.body.newBadges.includes("level2") && x.body.newBadges.includes("quest:31"), "the first lesson after 30 earns the Level 2 badge");
+      let s = await st("2027-01-11");
+      const u = k => s.words.find(w => w.w === k);
+      ok(u("place:punjab").type === "place" && u("place:punjab").box === 1 && u("place:ladakh").box === 2 && !u("place:nowhere"), "places go into her review boxes, unknown ones are ignored");
+      ok(s.duePlaces.some(w => w.w === "place:punjab") && s.dueWords.every(w => w.type === "word"), "a shaky place is due the next day, apart from the words");
+      ok(s.overview.english.level2 && !s.overview.english.playedToday && (await st("2027-01-10")).overview.english.playedToday, "the first screen knows about Level 2 and what was played today");
+      await S2({ sid: "n33", quest: 33, today: "2027-01-12", wordRes: { "rule:33": { right: 2, wrong: 2 } } });
+      s = await st("2027-01-13");
+      ok(u("rule:33").type === "rule" && u("rule:33").box === 1 && s.dueUse.some(r => r.unit.startsWith("rule:") && r.s.includes("___") && r.opts[r.ans]), "a grammar lesson comes back as a fill-the-gap question");
+      ok(s.dueUse.every(r => !s.dueWords.some(w => w.w === r.unit)), "nothing is asked twice in one warm-up");
+      await S2({ sid: "n33b", quest: 34, today: "2027-01-13", reviewRes: { "rule:33": { right: 1, wrong: 0 } } });
+      s = await st("2027-01-13");
+      ok(u("rule:33").box === 2, "a right answer moves the grammar lesson up a box");
+      const b36 = (await call("/api/quest/36")).body;
+      ok(b36.words.length === 4 && b36.places.length === 4 && b36.gaps.length === 3 && b36.gaps.every(g => /^rule:3[345]$/.test(g.rule)), "Boss Quest 36 mixes words, places and grammar");
+      const met = b36.words[0].w, before = (u(met) || { seen: 0 }).seen;
+      x = await S2({ sid: "n36", quest: 36, today: "2027-01-14", wordRes: { [met]: { right: 2, wrong: 0 } } });
+      ok(x.body.boss && x.body.changed.some(c => c.w === met) && x.body.changed.length === 1, "a Boss Quest only moves the boxes of what she really met");
+      s = await st("2027-01-14"); ok(u(met).seen === before + 1, "and it counts once");
+      for (const n of [42, 48, 54, 60]) { const b = (await call("/api/quest/" + n)).body; ok(b.places.length === 4 && b.kind === b.bossKind, "English Boss Quest " + n + " builds"); }
+      const m36 = (await call("/api/quest/36?subject=maths")).body;
+      ok(m36.skills.length === 4 && m36.create.type === "days", "maths Boss Quest 36 has its own five-day shop story");
+      await S2({ sid: "nm31", subject: "maths", quest: 31, today: "2027-01-14", wordRes: { fracbill: { right: 1, wrong: 0 } } });
+      s = await st("2027-01-14", "maths");
+      ok(u("fracbill").lvl === 2 && s.duePlaces.length === 0 && s.dueUse.length === 0, "maths skills from lesson 31 start at level 2, and maths has no places");
+    }
 
     r = await call("/api/parent/reset", { method: "POST", body: JSON.stringify({ confirm: "RESET" }) }, { "x-parent": "pp" });
     r = await call("/api/state?today=2026-11-16");

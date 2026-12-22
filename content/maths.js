@@ -118,16 +118,14 @@ const quests = [
   }
 ];
 
-const more = require("./maths2");
-Object.assign(SKILLS, more.SKILLS);
-quests.push(...more.quests);
+[require("./maths2"), require("./maths3")].forEach(more => { Object.assign(SKILLS, more.SKILLS); quests.push(...more.quests); });
 quests.sort((a, b) => a.id - b.id);
 
 const str = (v, n) => typeof v === "string" && v.trim().length > 0 && v.length <= n;
 
 function validateMaths(q) {
   const e = [];
-  if (q && q.boss) return [];
+  if (q && q.boss) return q.create ? validateCreate(q.create) : [];
   if (!q || q.kind !== "maths") return ["kind must be maths"];
   if (!str(q.title, 60)) e.push("title");
   if (!str(q.emoji, 12)) e.push("emoji");
@@ -135,7 +133,10 @@ function validateMaths(q) {
   if (!q.badge || !str(q.badge.name, 40) || !str(q.badge.icon, 12)) e.push("badge");
   if (!Array.isArray(q.skills) || q.skills.length !== 4 || q.skills.some(s => !SKILLS[s]) || new Set(q.skills).size !== 4) e.push("skills (4 known skill ids)");
   if (!Array.isArray(q.warm) || q.warm.length !== 4 || q.warm.some(p => !Array.isArray(p) || p.length !== 2 || !str(p[0], 30) || !str(String(p[1]), 30))) e.push("warm (4 pairs)");
-  const c = q.create;
+  return e.concat(validateCreate(q.create));
+}
+function validateCreate(c) {
+  const e = [];
   if (!c || !str(c.prompt, 300)) e.push("create.prompt");
   else if (c.type === "budget") {
     if (!(c.target > 0) || !Array.isArray(c.items) || c.items.length < 5 || c.items.length > 8 || c.items.some(i => !str(i.n, 20) || !str(i.e, 12) || !(i.p > 0))) e.push("create budget");
@@ -143,6 +144,10 @@ function validateMaths(q) {
     if (!str(c.item, 30) || !str(c.e, 12) || !(c.cost > 0) || !(c.qty > 0) || !(c.market > 0) || !(c.fixed >= 0) || !Array.isArray(c.options) || c.options.length < 3 || c.options.length > 5 || c.options.some(o => !(o > 0))) e.push("create price");
   } else if (c.type === "sale") {
     if (!str(c.item, 30) || !str(c.e, 12) || !(c.cost > 0) || !(c.mrp > c.cost) || !Array.isArray(c.options) || c.options.length < 3 || c.options.length > 5 || c.options.some(o => !(o > 0 && o < 100))) e.push("create sale");
+  } else if (c.type === "days") {
+    if (!(c.start > 0) || !Array.isArray(c.days) || c.days.length < 3 || c.days.length > 6 ||
+        c.days.some(d => !d || !str(d.t, 300) || !Array.isArray(d.opts) || d.opts.length < 2 || d.opts.length > 3 || d.opts.some(o => !str(o.n, 40) || !Number.isInteger(o.d) || !str(o.t, 220)))) e.push("create days");
+    else if (((m) => c.days.some(d => (m += Math.min(...d.opts.map(o => o.d))) < 0))(c.start)) e.push("create days (she must never run out of money)");
   } else e.push("create.type");
   return e;
 }

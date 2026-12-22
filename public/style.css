@@ -93,6 +93,8 @@ button.pill{padding:3px 10px;min-height:44px;min-width:44px}
 .opt.no{background:var(--bad-bg);border-color:var(--bad-line);opacity:.8}
 .tile{justify-content:center;text-align:center;font-size:18px;font-weight:800;margin-top:0;margin-bottom:0;min-height:58px}
 .tile.sel{background:var(--hi);border:3px solid #111111;color:#111111}
+.pairs>div{min-width:0}
+.tile{overflow-wrap:anywhere}
 .pairs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .shake{animation:shake .35s}
 .sentq{display:block;font-size:21px;font-weight:800;line-height:1.5;margin:4px 0 8px}
@@ -233,6 +235,56 @@ th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04
 @keyframes stamp{from{transform:scale(1.8) rotate(-12deg);opacity:0}to{transform:scale(1) rotate(0);opacity:1}}
 mark.wd{background:var(--hi);color:#111111;border-radius:3px;padding:0 5px;font-weight:800}
 .story.read{text-align:left;font-size:19px;line-height:1.6;margin-bottom:10px}
+/* ---------- lessons 31 to 60 ---------- */
+h3.longq{text-transform:none;font-stretch:100%;font-weight:800;font-size:20px;line-height:1.35;letter-spacing:0}
+/* long names such as Thiruvananthapuram */
+@media (max-width:480px){.tile.tight{font-size:14px;padding-left:3px;padding-right:3px}}
+/* today's two quests */
+.todo{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.todo span{border:2px solid var(--edge);border-radius:4px;padding:8px 14px;font-weight:800;background:var(--bg)}
+.todo span.on{background:var(--good-bg);border-color:var(--good)}
+/* World Explorer maps */
+.map{display:block;width:100%;max-height:56vh;background:var(--bg);border:2px solid var(--edge);border-radius:4px;margin:8px 0 12px}
+.map .land{fill:var(--block-soft);stroke:var(--accent);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.pin .dot{fill:var(--hi);stroke:#111111;stroke-width:2;vector-effect:non-scaling-stroke}
+.pin text{text-anchor:middle;font-weight:900;fill:#111111;pointer-events:none}
+.pin .hit{fill:transparent}
+.pin.tap{cursor:pointer}
+.pin.seen .dot{fill:#FFFFFF}
+.pin.sel .dot{fill:var(--block)}
+.pin.sel text{fill:var(--block-ink)}
+.pinbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.pinbtns .chip{font-size:16px;padding:8px 10px;min-height:46px}
+.chip.pick.seen{background:var(--good-bg)}
+.chip.pick.seen.sel{background:var(--block);border-color:var(--block);color:var(--block-ink)}
+/* reading: look back while answering */
+.look{margin:0 0 6px;border:2px solid var(--line);border-radius:4px;background:var(--bg)}
+.look summary{cursor:pointer;font-weight:800;padding:12px 14px;min-height:44px}
+.look .story{font-size:17px;line-height:1.5;padding:0 14px}
+/* spelling tiles */
+.letters{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin:12px 0}
+.letters span,.letters button{width:38px;height:48px;border-radius:4px;display:grid;place-items:center;font-family:var(--head);font-weight:900;font-size:26px;padding:0}
+.letters span{border-bottom:4px solid var(--accent);background:var(--block-soft)}
+.letters.good span{background:var(--good-bg);border-color:var(--good)}
+.letters button{width:46px;border:2px solid #111111;background:var(--hi);color:#111111}
+.letters button:disabled{opacity:.25}
+/* writing her own piece */
+.chips.col{flex-direction:column}
+.chips.col .chip{width:100%;text-align:left;font-size:16px;font-weight:700;padding:12px 14px}
+.preview.pre,.story.pre{white-space:pre-line}
+.opt.sel2{background:var(--hi-soft)}
+/* small tables, bar charts and tallies in Money Maths */
+.fig{background:var(--bg);border:2px solid var(--edge);border-radius:4px;padding:8px;margin:0 0 12px;overflow-x:auto}
+.fig table{font-size:17px;font-weight:700}
+.fig th{font-size:15px;text-transform:none;letter-spacing:0;color:var(--ink)}
+.fig tr:last-child>*{border-bottom:0}
+.fig .miss{background:var(--hi);color:#111111;font-weight:900}
+.fig svg{display:block;width:100%;max-width:440px;margin:0 auto}
+.fig svg text{font-size:12px;font-weight:800;fill:var(--ink)}
+.barfig rect{fill:var(--block)}
+.barfig .grid{stroke:var(--line);stroke-width:1}
+.tallyfig svg{max-width:360px}
+.tallyfig path{stroke:var(--ink);stroke-width:3;stroke-linecap:round;fill:none}
 /* ---------- bigger screens: tablets and desktops ---------- */
 @media (hover:hover){
   .btn:hover{filter:brightness(1.05)}
