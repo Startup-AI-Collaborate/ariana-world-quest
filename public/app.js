@@ -222,9 +222,16 @@ function renderTrack() {
   const p = S ? S.phase : -1;
   $("#track").innerHTML = PH.map((n, i) => '<li class="' + (i < p ? "done" : i === p ? "now" : "") + '">' + (i < p ? "✓ " : "") + n + "</li>").join("");
 }
+const IDLE_MS = 3 * 60 * 1000;
+let lastTouch = Date.now();
+["pointerdown", "pointermove", "keydown", "scroll"].forEach(ev => addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true, capture: true }));
 function tick() {
   if (!S) return;
-  S.elapsed = Math.floor((Date.now() - S.t0) / 1000);
+  // Only time she is really here counts: not while the app is hidden or the iPad sleeps, nor after three minutes with no touch.
+  const now = Date.now(), gap = now - S.last;
+  S.last = now;
+  if (!document.hidden && gap > 0 && gap < 5000 && now - lastTouch < IDLE_MS) S.active += gap;
+  S.elapsed = Math.floor(S.active / 1000);
   $("#clock").textContent = fmt(S.elapsed);
   $("#timebar").style.width = Math.min(100, S.elapsed / 9) + "%";
 }
@@ -293,7 +300,7 @@ function top() {
   stage.innerHTML = todayCard +
     '<div class="subjgrid"><button class="subj eng" id="sEng"><span class="big" aria-hidden="true">' + STICKER.english + '</span><span><b>Love English</b><small>' + sub("english") + '</small></span></button>' +
     '<button class="subj mth" id="sMath"><span class="big" aria-hidden="true">' + STICKER.maths + '</span><span><b>Money Maths</b><small>' + sub("maths") + '</small></span></button></div>' +
-    '<p class="tiny center"><a href="/parent">Progress &amp; coming up</a></p>';
+    '<p class="tiny center"><a href="/parent#detail">Progress &amp; coming up</a> &nbsp; <a href="/parent">For parents</a></p>';
   $("#sEng").onclick = () => enter("english");
   $("#sMath").onclick = () => enter("maths");
 }
@@ -325,7 +332,7 @@ function clearResume(sb) { try { localStorage.removeItem(resumeKey(sb)); } catch
 const STEP = ["the warm-up", "learning", "the games", "make it yours"];
 function resumeQuest(r) {
   endSession();
-  S = r.S; S.timer = null; S.t0 = Date.now() - (S.elapsed || 0) * 1000;
+  S = r.S; S.timer = null; S.last = lastTouch = Date.now(); S.active = (S.elapsed || 0) * 1000;
   S.timer = setInterval(tick, 1000);
   setStars(S.stars); $("#clock").textContent = fmt(S.elapsed || 0);
   go(r.phase);
@@ -485,7 +492,7 @@ async function startQuest(id, replay) {
 }
 function launch(q, replay) {
   endSession();
-  S = { q, subject: SUBJECT, replay: !!replay, sid: Math.random().toString(36).slice(2) + Date.now().toString(36), t0: Date.now(), timer: null, elapsed: 0,
+  S = { q, subject: SUBJECT, replay: !!replay, sid: Math.random().toString(36).slice(2) + Date.now().toString(36), last: Date.now(), active: 0, timer: null, elapsed: 0,
         stars: 0, hints: 0, wrong: 0, badges: [], created: [], rate: {}, log: {}, wordRes: {}, reviewRes: {}, ctx: "", now: "", phase: -1 };
   S.timer = setInterval(tick, 1000);
   setStars(0); $("#clock").textContent = "00:00";

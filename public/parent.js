@@ -32,10 +32,80 @@ async function change(path, opts) {
 const medalIcon = { bronze: "🥉", silver: "🥈", gold: "🥇" };
 const mins = s => (s / 60).toFixed(1) + " min";
 
+function today() {                                            // the date on this device, the same way the app does it
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+
+/* ---------- the simple parents page: time, lessons, and what she has learned so far, ready to use in a chat ---------- */
+const NAMES = { english: "Love English", maths: "Money Maths" };
+const timeText = m => (m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : ""));
+const count = (n, one, many) => n + " " + (n === 1 ? one : many);
+// a broad idea only, and only once there is enough to go on
+function rightText(x) {
+  if (x.asked < 10) return "";
+  const n = Math.round(10 * x.right / x.asked);
+  return n >= 10 ? "Nearly all right first time" : n < 1 ? "" : "About " + n + " in 10 right first time";
+}
+function renderHome(d) {
+  const FIRST = { english: 3, maths: 2 }, GROUPS = 4, CHIPS = 8;
+  const el = document.createElement("div"); el.className = "phome";
+  const day = Math.floor(Date.parse(today() + "T00:00:00Z") / 864e5);
+  const block = sb => {
+    const x = d.home[sb], n = x.items.length, right = rightText(x);
+    return '<div class="pblock ' + sb + '"><b>' + NAMES[sb] + '</b><strong>' + timeText(x.minutes) + '</strong><span>' + x.lessonsDone + " of " + x.lessonsTotal + " lessons</span><span>" +
+      (sb === "maths" ? count(n, "skill", "skills") : count(n, "word", "words") + (x.places ? ", " + count(x.places, "place", "places") : "")) + "</span>" + (right ? "<span>" + right + "</span>" : "") + "</div>";
+  };
+  // This week's new ones, starting from a different one each day. In a week with none, older ones that are due to come back.
+  const pick = sb => {
+    const all = d.home[sb].items, fresh = all.filter(i => i.isNew), size = FIRST[sb];
+    if (fresh.length) { const at = fresh.length > size ? (day * size) % fresh.length : 0; return { fresh: true, list: fresh.slice(at).concat(fresh.slice(0, at)) }; }
+    return { fresh: false, list: all.slice().sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0)).slice(0, size) };
+  };
+  const card = i => '<div class="psay"><b>' + esc(i.label) + "</b><span>" + esc(i.mean) + "</span>" + (i.say ? "<p>" + (/^[“"]/.test(i.say) ? esc(i.say) : "“" + esc(i.say) + "”") + "</p>" : "") + (i.answer ? "<span>Answer: " + esc(i.answer) + "</span>" : "") + "</div>";
+  const chat = (sb, title) => {
+    const p = pick(sb), x = d.home[sb], size = FIRST[sb], rest = p.list.slice(size), thing = sb === "maths" ? "skill" : "word";
+    let note = "";
+    if (!x.items.length) note = "Her first " + thing + "s will show up here after her first lesson.";
+    else if (!p.fresh) note = "No new " + thing + "s this week" + (x.weekLessons.length ? " (she did " + x.weekLessons.join(", ") + ")" : "") + ", so here are some from before.";
+    return '<section class="pchat ' + sb + '"><h3>' + title + "</h3>" + (note ? "<p>" + esc(note) + "</p>" : "") + p.list.slice(0, size).map(card).join("") +
+      (rest.length ? '<div class="pmore" hidden>' + rest.map(card).join("") + '</div><button class="btn" data-more>' + rest.length + " more from this week</button>" : "") + "</section>";
+  };
+  const chip = (sb, i) => '<button class="pchip" aria-pressed="false" data-sb="' + sb + '" data-i="' + d.home[sb].items.indexOf(i) + '">' + esc(i.label) + "</button>";
+  const more = (html, label) => '<div class="pmore" hidden>' + html + '</div><button class="mini" data-more>' + label + "</button>";
+  const words = () => {
+    const groups = [];
+    d.home.english.items.forEach(i => { let g = groups.find(x => x.lesson === i.lesson); if (!g) groups.push(g = { lesson: i.lesson, title: i.title, list: [] }); g.list.push(i); });
+    if (!groups.length) return "";
+    const show = gs => gs.map(g => '<div class="small">' + esc(g.title) + '</div><div class="pchips">' + g.list.map(i => chip("english", i)).join("") + "</div>").join("");
+    const rest = groups.slice(GROUPS), n = rest.reduce((a, g) => a + g.list.length, 0);
+    return '<section class="plist"><h3>Her words so far</h3><p class="tiny" data-mean="english" aria-live="polite">Tap a word to see what it means.</p>' + show(groups.slice(0, GROUPS)) + (n ? more(show(rest), "Show " + n + " earlier words") : "") + "</section>";
+  };
+  const maths = () => {
+    const l = d.home.maths.items; if (!l.length) return "";
+    const show = a => '<div class="pchips">' + a.map(i => chip("maths", i)).join("") + "</div>", rest = l.slice(CHIPS);
+    return '<section class="plist"><h3>Her maths so far</h3><p class="tiny" data-mean="maths" aria-live="polite">Tap a skill to see what it means.</p>' + show(l.slice(0, CHIPS)) + (rest.length ? more(show(rest), "Show " + count(rest.length, "earlier skill", "earlier skills")) : "") + "</section>";
+  };
+  const e = d.home.english, m = d.home.maths, lessons = e.lessonsDone + m.lessonsDone, mins = e.minutes + m.minutes;
+  el.innerHTML = "<h2>" + esc(d.name) + ' so far</h2><p class="plead">' + (lessons || mins ? count(lessons, "lesson", "lessons") + ", about <b>" + timeText(mins) + "</b> of learning." : "No lessons finished yet. This page fills up as she plays.") + "</p>" +
+    '<div class="pblocks">' + block("english") + block("maths") + "</div>" + '<div class="pcols">' + chat("english", "Words to use in a chat") + chat("maths", "Maths to try together") + words() + maths() + "</div>" +
+    '<p><a href="#detail">See every lesson and detail</a></p>';
+  [].forEach.call(el.querySelectorAll("[data-more]"), b => { b.onclick = () => { b.previousElementSibling.hidden = false; b.remove(); }; });
+  [].forEach.call(el.querySelectorAll(".pchip"), b => { b.onclick = () => {
+    const i = d.home[b.dataset.sb].items[+b.dataset.i];
+    [].forEach.call(el.querySelectorAll('.pchip[data-sb="' + b.dataset.sb + '"]'), c => c.setAttribute("aria-pressed", c === b ? "true" : "false"));
+    el.querySelector('[data-mean="' + b.dataset.sb + '"]').innerHTML = "<b>" + esc(i.label) + "</b>: " + esc(i.mean);
+  }; });
+  root.innerHTML = ""; root.appendChild(el);
+}
+addEventListener("hashchange", () => { load(); window.scrollTo(0, 0); });
+
 async function load() {
   let d;
-  try { d = await api("/api/parent"); }
+  try { d = await api("/api/parent?today=" + today()); }
   catch (e) { root.innerHTML = '<div class="card"><p>' + esc(e.message) + "</p></div>"; return; }
+
+  if (location.hash !== "#detail") { renderHome(d); return; }
 
   const struggling = d.words.filter(w => w.wrong > w.right || (w.box === 1 && w.seen > 1)).sort((a, b) => b.wrong - a.wrong);
   const counts = { bronze: 0, silver: 0, gold: 0 }; d.words.forEach(w => counts[w.medal]++);
@@ -107,7 +177,7 @@ async function load() {
     [].forEach.call(root.querySelectorAll("[data-tab]"), b => b.classList.toggle("on", b.dataset.tab === k));
     [].forEach.call(root.querySelectorAll("[data-pane]"), s => { s.hidden = s.dataset.pane !== k; });
   };
-  root.innerHTML = '<div class="ptabs" role="tablist">' + TABS.map(t => '<button class="ptab" role="tab" data-tab="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' +
+  root.innerHTML = '<p><a href="#">← Short version for parents</a></p><h2>Progress &amp; coming up</h2><div class="ptabs" role="tablist">' + TABS.map(t => '<button class="ptab" role="tab" data-tab="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' +
     TABS.map(t => '<section data-pane="' + t[0] + '">' + panes[t[0]] + '</section>').join('');
   [].forEach.call(root.querySelectorAll("[data-tab]"), b => { b.onclick = () => { show(b.dataset.tab); window.scrollTo(0, 0); }; });
   show(cur);
