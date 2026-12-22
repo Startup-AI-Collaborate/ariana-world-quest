@@ -305,6 +305,27 @@ const srv = app.listen(0, async () => {
       for (let i = 0; i < 401; i++) await send({ sid: "bulk" + i, quest: 1, subject: "maths", today: "2026-11-10", seconds: 60 });
       h = await home("2026-11-10");
       ok(h.english.minutes === 30 && h.english.right === 7 && h.maths.minutes === 411, "time and first tries are kept when the session log is trimmed");
+      // on target: 5 new lessons a week from the first lesson
+      await wipe();
+      const target = async day => (await call("/api/parent?today=" + day)).body.target;
+      ok((await target("2026-11-02")).state === "none", "no target before the first lesson");
+      const doLessons = async (from, to, day) => { for (let n = from; n <= to; n++) await send({ sid: "tg" + n + day, quest: Math.ceil(n / 2), subject: n % 2 ? "english" : "maths", today: day }); };
+      await doLessons(1, 10, "2026-11-02");
+      await send({ sid: "tgr", quest: 1, today: "2026-11-03" });
+      ok((await target("2026-11-15")).state === "starting", "the first two weeks only say she is getting started");
+      let t = await target("2026-11-16");
+      ok(t.state === "on" && t.diff === 0 && t.done === 10, "10 lessons after two weeks is on track, and a replay does not count");
+      t = await target("2026-11-23");
+      ok(t.state === "behind" && t.diff === -5, "10 lessons after three weeks is 5 behind");
+      ok((await target("2026-11-18")).state === "on", "within two lessons still counts as on track");
+      await doLessons(11, 18, "2026-11-23");
+      t = await target("2026-11-23");
+      ok(t.state === "ahead" && t.diff === 3 && t.finish === "2027-03-22", "18 lessons after three weeks is 3 ahead, with a finish date at her own pace");
+      ok((await call("/api/parent/plan", { method: "POST", body: "{}" })).status === 401, "starting the plan again needs the optional passcode when one is set");
+      r = await call("/api/parent/plan", { method: "POST", body: JSON.stringify({ today: "2027-01-04" }) }, { "x-parent": "pp" });
+      ok(r.body.state === "starting" && r.body.done === 18, "starting the plan again keeps her lessons");
+      t = await target("2027-01-18");
+      ok(t.diff === -10, "after a restart only lessons from that day on count");
       const bad = require("../content/chat").validateChat([].concat(...C.base.filter(q => q.kind === "words").map(q => q.words.map(w => w.w))), Object.keys(MM.SKILLS));
       ok(bad.length === 0, "every word and maths skill has a chat line " + bad.join("; "));
     }
